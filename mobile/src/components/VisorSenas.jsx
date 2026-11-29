@@ -2,6 +2,7 @@
  * COMPONENTE · Visor de señas (UI Kit)
  * - Estados: 'senando', 'deletreo', 'cargando', 'sinSenal'.
  * - En este avance es una ilustración animada (Animated); luego mostrará los GIF del diccionario LSCh.
+ * - 'deletreo' con letras: muestra el deletreo animado letra por letra (DeletreoAnimado).
  */
 import React, { useEffect, useRef } from 'react';
 import { View, Text, ActivityIndicator, Animated, StyleSheet } from 'react-native';
@@ -9,9 +10,11 @@ import { WifiOff } from 'lucide-react-native';
 import { COLORES } from '../constants/colores';
 import { TIPOGRAFIA } from '../constants/tipografia';
 import { MEDIDAS } from '../constants/medidas';
+import { DeletreoAnimado } from './DeletreoAnimado';
+import { letrasDe } from '../data/alfabetoLSCh';
 
 // Visor de Lengua de Señas con intérprete virtual geométrico (sin emoticones) y animación suave
-export function VisorSenas({ estado = 'senando', senaActual = 'PRUEBA', alto = 220 }) {
+export function VisorSenas({ estado = 'senando', senaActual = 'PRUEBA', alto = 220, letras, msPorLetra }) {
   const pulsoManos = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -43,6 +46,18 @@ export function VisorSenas({ estado = 'senando', senaActual = 'PRUEBA', alto = 2
         <Text style={styles.estadoTexto}>Sin conexión: pausamos las señas</Text>
       </View>
     );
+  }
+
+  // Palabra sin seña propia: se deletrea letra por letra
+  if (estado === 'deletreo') {
+    const listaLetras = letras?.length ? letras : letrasDe(senaActual);
+    if (listaLetras.length) {
+      return (
+        <View style={[styles.caja, { height: alto }]}>
+          <DeletreoAnimado letras={listaLetras} msPorLetra={msPorLetra} tamano={Math.min(112, alto * 0.52)} />
+        </View>
+      );
+    }
   }
 
   return (

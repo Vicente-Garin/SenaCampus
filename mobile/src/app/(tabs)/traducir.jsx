@@ -20,6 +20,7 @@ import { useVozATexto } from '../../hooks/useVozATexto';
 import { traducirTexto } from '../../services/api';
 import { Chip } from '../../components/Chip';
 import { VisorSenas } from '../../components/VisorSenas';
+import { letrasDe, MS_POR_LETRA } from '../../data/alfabetoLSCh';
 import { Boton } from '../../components/Boton';
 import { Aviso } from '../../components/Aviso';
 import { VentanaConfirmacion } from '../../components/VentanaConfirmacion';
@@ -137,8 +138,10 @@ export default function TraducirScreen() {
   useEffect(() => {
     if (colaSenas.length === 0 || indiceSena >= colaSenas.length - 1) return undefined;
     const sena = colaSenas[indiceSena];
-    const letras = sena?.tipo === 'dactilologia' ? Math.max(sena.deletreo?.length || 1, 2) : 1;
-    const espera = (MS_POR_SENA * Math.min(letras, 4)) / FACTOR_VELOCIDAD[indiceVelocidad];
+    // Seña: tiempo fijo. Deletreo: el tiempo de todas sus letras más una pausa para leer la palabra
+    const espera = sena?.tipo === 'dactilologia'
+      ? (((sena.deletreo?.length || letrasDe(sena.termino).length || 1) * MS_POR_LETRA) + 500) / FACTOR_VELOCIDAD[indiceVelocidad]
+      : MS_POR_SENA / FACTOR_VELOCIDAD[indiceVelocidad];
     const t = setTimeout(() => setIndiceSena((i) => Math.min(i + 1, colaSenas.length - 1)), espera);
     return () => clearTimeout(t);
   }, [indiceSena, colaSenas, indiceVelocidad]);
@@ -297,6 +300,8 @@ export default function TraducirScreen() {
           <VisorSenas
             estado={traduciendo && !senaActual ? 'cargando' : senaActual?.tipo === 'dactilologia' ? 'deletreo' : 'senando'}
             senaActual={senaActual ? senaActual.termino.toUpperCase() : '—'}
+            letras={senaActual?.deletreo}
+            msPorLetra={MS_POR_LETRA / FACTOR_VELOCIDAD[indiceVelocidad]}
             alto={200}
           />
 

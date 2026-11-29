@@ -17,6 +17,7 @@ import { useClases } from '../../context/ClasesContext';
 import { traducirTexto } from '../../services/api';
 import { BarraSuperior } from '../../components/BarraSuperior';
 import { VisorSenas } from '../../components/VisorSenas';
+import { letrasDe, MS_POR_LETRA } from '../../data/alfabetoLSCh';
 import { Chip } from '../../components/Chip';
 import { Aviso } from '../../components/Aviso';
 import { Pantalla, BandaEncabezado, RotuloSeccion, PanelAcciones } from '../../components/Secciones';
@@ -31,7 +32,7 @@ const senasSinServidor = (texto) =>
     .replace(/[¿?¡!.,;:]/g, '')
     .split(/\s+/)
     .filter(Boolean)
-    .map((palabra, i) => ({ id: `local-${i}`, termino: palabra, tipo: 'dactilologia', deletreo: palabra.split('') }));
+    .map((palabra, i) => ({ id: `local-${i}`, termino: palabra, tipo: 'dactilologia', deletreo: letrasDe(palabra) }));
 
 export default function RepasoClaseScreen() {
   const { id } = useLocalSearchParams();
@@ -83,8 +84,10 @@ export default function RepasoClaseScreen() {
       return () => clearTimeout(fin);
     }
     const sena = pasos[indice].sena;
-    const letras = sena.tipo === 'dactilologia' ? Math.max(sena.deletreo?.length || 1, 2) : 1;
-    const espera = (MS_POR_SENA * Math.min(letras, 4)) / FACTOR_VELOCIDAD[indiceVelocidad];
+    // Seña: tiempo fijo. Deletreo: el tiempo de todas sus letras más una pausa para leer la palabra
+    const espera = sena.tipo === 'dactilologia'
+      ? (((sena.deletreo?.length || letrasDe(sena.termino).length || 1) * MS_POR_LETRA) + 500) / FACTOR_VELOCIDAD[indiceVelocidad]
+      : MS_POR_SENA / FACTOR_VELOCIDAD[indiceVelocidad];
     const t = setTimeout(() => setIndice((i) => i + 1), espera);
     return () => clearTimeout(t);
   }, [reproduciendo, indice, pasos, indiceVelocidad]);
@@ -143,6 +146,8 @@ export default function RepasoClaseScreen() {
             <VisorSenas
               estado={estadoVisor}
               senaActual={paso ? paso.sena.termino.toUpperCase() : '—'}
+              letras={paso?.sena.deletreo}
+              msPorLetra={MS_POR_LETRA / FACTOR_VELOCIDAD[indiceVelocidad]}
               alto={200}
             />
 
