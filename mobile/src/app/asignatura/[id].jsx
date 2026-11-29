@@ -4,10 +4,11 @@
  * - Datos: la asignatura y su historial desde el Context.
  * - Interacción: abrir una clase (/clase/[id]) o "Traducir esta clase" con el id como parámetro.
  */
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, FlatList, StyleSheet } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Clock, Hand, Inbox } from 'lucide-react-native';
+import { Clock, Hand, Inbox, Trash2 } from 'lucide-react-native';
+import { VentanaConfirmacion } from '../../components/VentanaConfirmacion';
 import { COLORES } from '../../constants/colores';
 import { TIPOGRAFIA } from '../../constants/tipografia';
 import { MEDIDAS } from '../../constants/medidas';
@@ -24,9 +25,23 @@ export default function DetalleAsignaturaScreen() {
   const router = useRouter();
 
   // Asignatura e historial desde el estado compartido (incluye las recién creadas)
-  const { asignaturas, clasesPorAsignatura } = useClases();
+  const { asignaturas, clasesPorAsignatura, eliminarAsignatura } = useClases();
   const asignatura = asignaturas.find((a) => a.id === id);
   const clases = asignatura ? clasesPorAsignatura[asignatura.id] || [] : [];
+  const [confirmarEliminar, setConfirmarEliminar] = useState(false);
+  const [errorEliminar, setErrorEliminar] = useState('');
+
+  // Borra la asignatura con su historial y vuelve a la lista
+  const manejarEliminar = async () => {
+    setConfirmarEliminar(false);
+    setErrorEliminar('');
+    try {
+      await eliminarAsignatura(asignatura.id);
+      router.back();
+    } catch (error) {
+      setErrorEliminar(error.message || 'No se pudo eliminar. Revisa tu conexión.');
+    }
+  };
 
   if (!asignatura) {
     return (
@@ -44,13 +59,18 @@ export default function DetalleAsignaturaScreen() {
       <View style={styles.contenedor}>
         {/* 1. Encabezado: datos de la asignatura */}
         <BandaEncabezado style={styles.banda}>
-          <BarraSuperior textoVolver="Asignaturas" />
+          <BarraSuperior
+            textoVolver="Asignaturas"
+            accion={{ Icono: Trash2, etiqueta: 'Eliminar asignatura', onPress: () => setConfirmarEliminar(true) }}
+          />
           <Text style={styles.titulo}>{asignatura.nombre}</Text>
           <Text style={styles.meta}>
             Sala {asignatura.sala} · {asignatura.profesor}
           </Text>
           <Text style={styles.meta}>{asignatura.horario}</Text>
         </BandaEncabezado>
+
+        {!!errorEliminar && <Aviso tipo="error" mensaje={errorEliminar} />}
 
         {/* 2. Contenido: historial */}
         <RotuloSeccion texto="HISTORIAL DE CLASES" />
@@ -100,6 +120,20 @@ export default function DetalleAsignaturaScreen() {
               }
           />
         </PanelAcciones>
+
+        <VentanaConfirmacion
+          visible={confirmarEliminar}
+          titulo={`¿Eliminar ${asignatura.nombre}?`}
+          mensaje={
+            clases.length
+              ? `Se borrarán la asignatura y sus ${clases.length} clases guardadas. Esta acción no se puede deshacer.`
+              : 'Se borrará la asignatura. Esta acción no se puede deshacer.'
+          }
+          textoConfirmar="Sí, eliminar"
+          textoCancelar="Cancelar"
+          onConfirmar={manejarEliminar}
+          onCancelar={() => setConfirmarEliminar(false)}
+        />
       </View>
     </Pantalla>
   );

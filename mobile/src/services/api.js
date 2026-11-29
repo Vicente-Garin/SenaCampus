@@ -119,6 +119,10 @@ export const crearAsignatura = async (datos) =>
 // Detalle e historial de clases (sin transcripción)
 export const detalleAsignatura = async (id) => (await pedirConSesion(`/v1/asignaturas/${id}`)).data;
 
+// Borra la asignatura y todas sus clases
+export const eliminarAsignaturaEnServidor = async (id) =>
+  (await pedirConSesion(`/v1/asignaturas/${id}`, { method: 'DELETE' })).data;
+
 // Guarda una clase terminada en Traducir
 export const guardarClaseEnServidor = async (datos) =>
   (await pedirConSesion('/v1/clases', { method: 'POST', body: JSON.stringify(datos) })).data;

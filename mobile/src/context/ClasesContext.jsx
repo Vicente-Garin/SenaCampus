@@ -12,6 +12,7 @@ import {
   listarAsignaturas,
   detalleAsignatura,
   crearAsignatura,
+  eliminarAsignaturaEnServidor,
   guardarClaseEnServidor,
   obtenerClase,
   eliminarClaseEnServidor,
@@ -224,6 +225,23 @@ export function ClasesProvider({ children }) {
     return nueva.id;
   };
 
+  // Elimina una asignatura con todo su historial (pantalla Detalle de asignatura → basurero)
+  const eliminarAsignatura = async (asignaturaId) => {
+    await eliminarAsignaturaEnServidor(asignaturaId);
+    const idsClases = (clasesPorAsignatura[asignaturaId] || []).map((c) => c.id);
+    setAsignaturas((prev) => prev.filter((a) => a.id !== asignaturaId));
+    setClasesPorAsignatura((prev) => {
+      const { [asignaturaId]: _borrada, ...resto } = prev;
+      return resto;
+    });
+    setTranscripciones((prev) => {
+      const siguiente = { ...prev };
+      idsClases.forEach((id) => delete siguiente[id]);
+      return siguiente;
+    });
+    setUltimaAsignaturaId((prev) => (prev === asignaturaId ? null : prev));
+  };
+
   // Elimina una clase (pantalla Transcripción → Eliminar)
   const eliminarClase = async (idClase) => {
     const id = resolverId(idClase);
@@ -263,7 +281,7 @@ export function ClasesProvider({ children }) {
   return (
     <ClasesContext.Provider
       value={{
-        asignaturas, agregarAsignatura, clasesPorAsignatura, transcripciones,
+        asignaturas, agregarAsignatura, eliminarAsignatura, clasesPorAsignatura, transcripciones,
         guardarClase, eliminarClase, buscarClase, cargarTranscripcion,
         ultimaAsignaturaId, setUltimaAsignaturaId,
         cargando, errorCarga, recargar,
