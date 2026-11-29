@@ -4,7 +4,7 @@
 const { conectar, titulo } = require('../lib/conexion');
 const esquemas = require('./esquemas');
 
-const COLECCIONES = ['usuarios', 'asignaturas', 'clases', 'glosas'];
+const COLECCIONES = ['usuarios', 'asignaturas', 'clases', 'contactos', 'glosas'];
 
 const main = async () => {
   const { cliente, db } = await conectar();

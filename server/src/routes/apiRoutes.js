@@ -4,6 +4,7 @@ const { autenticar, verificarToken } = require('../middlewares/autenticar');
 const usuario = require('../controllers/usuarioController');
 const asignatura = require('../controllers/asignaturaController');
 const clase = require('../controllers/claseController');
+const contacto = require('../controllers/contactoController');
 
 const router = express.Router();
 
@@ -30,5 +31,11 @@ router.post('/clases', clase.guardar);
 router.get('/clases/deletreadas', clase.masDeletreadas);
 router.get('/clases/:id', clase.obtener);
 router.delete('/clases/:id', clase.eliminar);
+
+// Diálogo → Contactos (conversaciones guardadas)
+router.get('/contactos', contacto.listar);
+router.post('/contactos', contacto.crear);
+router.put('/contactos/:id/mensajes', contacto.guardarMensajes);
+router.delete('/contactos/:id', contacto.eliminar);
 
 module.exports = router;

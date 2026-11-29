@@ -134,6 +134,44 @@ const clases = {
 };
 
 // ---------------------------------------------------------------------------
+// contactos: personas con las que el estudiante conversa seguido (Diálogo → Contactos).
+// Los mensajes van EMBEBIDOS: siempre se leen junto con el contacto y tienen un tope.
+// ---------------------------------------------------------------------------
+const TIPOS_CONTACTO = ['Profesor/a', 'Compañero/a', 'Funcionario/a', 'Familia', 'Otro'];
+
+const contactos = {
+  $jsonSchema: {
+    bsonType: 'object',
+    title: 'Contacto del Diálogo',
+    required: ['usuarioId', 'nombre', 'tipo', 'mensajes', 'creadoEn', 'actualizadoEn'],
+    additionalProperties: false,
+    properties: {
+      _id: { bsonType: 'objectId' },
+      usuarioId: { bsonType: 'objectId', description: 'Referencia a usuarios._id (dueño del contacto)' },
+      nombre: { bsonType: 'string', minLength: 1, maxLength: 80 },
+      tipo: { enum: TIPOS_CONTACTO },
+      mensajes: {
+        bsonType: 'array',
+        maxItems: 500,
+        items: {
+          bsonType: 'object',
+          required: ['id', 'lado', 'mensaje', 'fecha'],
+          additionalProperties: false,
+          properties: {
+            id: { bsonType: 'string', maxLength: 40 },
+            lado: { enum: ['yo', 'otra'] },
+            mensaje: { bsonType: 'string', minLength: 1, maxLength: 2000 },
+            fecha: { bsonType: 'date' },
+          },
+        },
+      },
+      creadoEn: { bsonType: 'date' },
+      actualizadoEn: { bsonType: 'date' },
+    },
+  },
+};
+
+// ---------------------------------------------------------------------------
 // glosas: diccionario LSCh que usa el traductor (POST /api/v1/traductor/parse).
 // Incluye createdAt, updatedAt y __v porque el backend escribe con Mongoose.
 // ---------------------------------------------------------------------------
@@ -158,4 +196,4 @@ const glosas = {
   },
 };
 
-module.exports = { usuarios, asignaturas, clases, glosas, VELOCIDADES_SENAS, DIAS, SEDES };
+module.exports = { usuarios, asignaturas, clases, contactos, glosas, VELOCIDADES_SENAS, DIAS, SEDES, TIPOS_CONTACTO };

@@ -7,12 +7,18 @@
 // 2. Desarrollo (AUTH_MODO=desarrollo en server/.env): Postman y el script de pruebas pueden
 //    enviar el correo en "X-Usuario-Correo". Este modo NUNCA debe activarse en Render.
 //
+// Seguridad de la cuenta: solo correos institucionales (@alumnos.ulagos.cl o @ulagos.cl) y
+// VERIFICADOS (el estudiante tocó el enlace que Firebase envió a esa casilla). Así nadie puede
+// registrarse con un correo de la universidad que no es suyo.
+//
 // verificarToken: solo comprueba la cuenta de Firebase (lo usa "crear perfil", cuando aún no
 // existe el usuario en MongoDB). autenticar: además exige el perfil.
 const { initializeApp, getApps } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { usuarios } = require('../datos/colecciones');
 const { ErrorApi } = require('../utils/errores');
+
+const DOMINIO_INSTITUCIONAL = /@(alumnos\.)?ulagos\.cl$/;
 
 const PERFIL = { firebaseUid: 1, nombre: 1, apellido: 1, correo: 1, rol: 1, carrera: 1, sede: 1, ajustes: 1 };
 
@@ -42,7 +48,14 @@ const verificarToken = async (req, res, next) => {
     const vencido = error.code === 'auth/id-token-expired';
     throw new ErrorApi(401, vencido ? 'Tu sesión venció. Vuelve a iniciar sesión.' : 'La sesión no es válida. Vuelve a iniciar sesión.');
   }
-  req.firebase = { uid: datos.uid, correo: (datos.email || '').toLowerCase() };
+  const correo = (datos.email || '').toLowerCase();
+  if (!DOMINIO_INSTITUCIONAL.test(correo)) {
+    throw new ErrorApi(403, 'Usa tu correo institucional @alumnos.ulagos.cl.', { correo: 'no-institucional' });
+  }
+  if (!datos.email_verified) {
+    throw new ErrorApi(403, 'Verifica tu correo: revisa tu casilla de la universidad y toca el enlace.', { correo: 'sin-verificar' });
+  }
+  req.firebase = { uid: datos.uid, correo };
   return next();
 };
 

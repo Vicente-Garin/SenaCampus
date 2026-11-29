@@ -10,8 +10,9 @@ const coleccion = (nombre) => mongoose.connection.db.collection(nombre);
 const usuarios = () => coleccion('usuarios');
 const asignaturas = () => coleccion('asignaturas');
 const clases = () => coleccion('clases');
+const contactos = () => coleccion('contactos');
 
 // Convierte un texto en ObjectId, o devuelve null si no tiene el formato correcto
 const aObjectId = (valor) => (typeof valor === 'string' && ObjectId.isValid(valor) && valor.length === 24 ? new ObjectId(valor) : null);
 
-module.exports = { usuarios, asignaturas, clases, aObjectId, ObjectId };
+module.exports = { usuarios, asignaturas, clases, contactos, aObjectId, ObjectId };
