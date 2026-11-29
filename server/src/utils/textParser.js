@@ -33,7 +33,24 @@ const cleanTokens = (text) => {
   return clean.split(' ').filter(w => w.length > 0 && !STOPWORDS_LSCH.has(w));
 };
 
+/**
+ * Igual que cleanTokens, pero cada palabra trae también su forma original (con ñ y tildes):
+ * la normalizada sirve para buscar en el diccionario y la original para deletrear bien
+ * ("ñandú" se busca como "nandu" pero se deletrea Ñ·A·N·D·U).
+ */
+const cleanTokensConOriginal = (text) => {
+  if (!text) return [];
+  return String(text)
+    .split(/\s+/)
+    .map((palabra) => ({
+      norm: normalizeText(palabra),
+      orig: palabra.toLowerCase().replace(/[^a-z0-9áéíóúüñ]/g, ''),
+    }))
+    .filter((t) => t.norm && !t.norm.includes(' ') && !STOPWORDS_LSCH.has(t.norm));
+};
+
 module.exports = {
   normalizeText,
-  cleanTokens
+  cleanTokens,
+  cleanTokensConOriginal
 };

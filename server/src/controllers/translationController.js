@@ -1,5 +1,12 @@
 const Gloss = require('../models/Gloss');
-const { cleanTokens } = require('../utils/textParser');
+const { cleanTokensConOriginal } = require('../utils/textParser');
+
+// Letras del alfabeto dactilológico para deletrear una palabra: "Ñandú" → [Ñ, A, N, D, U].
+// Las tildes se quitan (la seña es la misma letra) pero la Ñ se conserva: es una letra propia.
+const letrasDeletreo = (texto) =>
+  Array.from(String(texto).toUpperCase())
+    .map((c) => (c === 'Ñ' ? c : c.normalize('NFD').charAt(0))) // Á → A, Ü → U, Ñ se queda
+    .filter((c) => /[A-ZÑ0-9]/.test(c));
 
 // Busca una glosa por término o sinónimo. Si hay varias coincidencias, prefiere la que
 // tiene el término exacto (ej. "ordenar" antes que "ordeñar", que se normaliza igual).
@@ -27,7 +34,8 @@ const parseTranscriptToGlosses = async (req, res) => {
       return res.status(400).json({ error: 'El campo "texto" es obligatorio y debe ser una cadena.' });
     }
 
-    const tokens = cleanTokens(texto);
+    const palabras = cleanTokensConOriginal(texto);
+    const tokens = palabras.map((p) => p.norm); // para buscar en el diccionario
 
     if (tokens.length === 0) {
       return res.status(200).json({
@@ -65,7 +73,8 @@ const parseTranscriptToGlosses = async (req, res) => {
         matchedGloss = await buscarGlosa([single, singular]);
       }
 
-      const currentTerm = tokens.slice(i, i + matchedLength).join(' ');
+      // Forma original (con ñ y tildes) para mostrar y deletrear la palabra tal como se dijo
+      const currentTerm = palabras.slice(i, i + matchedLength).map((p) => p.orig || p.norm).join(' ');
 
       if (matchedGloss) {
         sequence.push({
@@ -74,7 +83,7 @@ const parseTranscriptToGlosses = async (req, res) => {
           categoria: matchedGloss.categoria,
           tipo: matchedGloss.tipo_recurso,
           asset: matchedGloss.archivo_asset,
-          deletreo: matchedGloss.tipo_recurso === 'dactilologia' ? matchedGloss.termino.toUpperCase().replace(/\s+/g, '').split('') : null
+          deletreo: matchedGloss.tipo_recurso === 'dactilologia' ? letrasDeletreo(matchedGloss.termino) : null
         });
       } else {
         // Fallback dactilológico
@@ -84,7 +93,7 @@ const parseTranscriptToGlosses = async (req, res) => {
           categoria: 'desconocido',
           tipo: 'dactilologia',
           asset: null,
-          deletreo: currentTerm.toUpperCase().replace(/[^A-Z0-9]/g, '').split('')
+          deletreo: letrasDeletreo(currentTerm)
         });
       }
 
