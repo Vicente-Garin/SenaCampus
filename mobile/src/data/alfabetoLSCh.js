@@ -8,6 +8,9 @@
  *   2. Agrega su línea en IMAGENES, por ejemplo:  A: require('../../assets/signs/alphabet/a.png'),
  * El require tiene que ser fijo (Metro empaqueta las imágenes al compilar), por eso va letra por letra.
  * Cuando una letra no tiene imagen, el visor muestra la tarjeta con la letra: nada se rompe.
+ *
+ * Imágenes actuales: ilustraciones propias generadas con IA en Figma (archivo señaCampus),
+ * tomando como referencia el abecedario LSCh (Q y T en su 1.ª forma). Validar con alguien que sepa LSCh.
  */
 
 export const ALFABETO = 'ABCDEFGHIJKLMNÑOPQRSTUVWXYZ'.split('');
@@ -17,8 +20,33 @@ export const ALFABETO = 'ABCDEFGHIJKLMNÑOPQRSTUVWXYZ'.split('');
 export const LETRAS_CON_MOVIMIENTO = ['G', 'J', 'Ñ', 'S', 'X', 'Z'];
 
 export const IMAGENES = {
-  // A: require('../../assets/signs/alphabet/a.png'),
-  // Ñ: require('../../assets/signs/alphabet/enie.png'),
+  A: require('../../assets/signs/alphabet/a.png'),
+  B: require('../../assets/signs/alphabet/b.png'),
+  C: require('../../assets/signs/alphabet/c.png'),
+  D: require('../../assets/signs/alphabet/d.png'),
+  E: require('../../assets/signs/alphabet/e.png'),
+  F: require('../../assets/signs/alphabet/f.png'),
+  G: require('../../assets/signs/alphabet/g.png'),
+  H: require('../../assets/signs/alphabet/h.png'),
+  I: require('../../assets/signs/alphabet/i.png'),
+  J: require('../../assets/signs/alphabet/j.png'),
+  K: require('../../assets/signs/alphabet/k.png'),
+  L: require('../../assets/signs/alphabet/l.png'),
+  M: require('../../assets/signs/alphabet/m.png'),
+  N: require('../../assets/signs/alphabet/n.png'),
+  Ñ: require('../../assets/signs/alphabet/enie.png'),
+  O: require('../../assets/signs/alphabet/o.png'),
+  P: require('../../assets/signs/alphabet/p.png'),
+  Q: require('../../assets/signs/alphabet/q.png'),
+  R: require('../../assets/signs/alphabet/r.png'),
+  S: require('../../assets/signs/alphabet/s.png'),
+  T: require('../../assets/signs/alphabet/t.png'),
+  U: require('../../assets/signs/alphabet/u.png'),
+  V: require('../../assets/signs/alphabet/v.png'),
+  W: require('../../assets/signs/alphabet/w.png'),
+  X: require('../../assets/signs/alphabet/x.png'),
+  Y: require('../../assets/signs/alphabet/y.png'),
+  Z: require('../../assets/signs/alphabet/z.png'),
 };
 
 export const imagenLetra = (letra) => IMAGENES[letra] || null;
