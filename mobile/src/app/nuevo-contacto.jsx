@@ -1,12 +1,13 @@
 /**
  * PANTALLA · NUEVO CONTACTO · ruta "/nuevo-contacto"
  * - Nombre (obligatorio) y tipo de contacto (chips).
- * - Guardar -> agregarContacto() en el Context -> abre su conversación.
+ * - Guardar -> agregarContacto() (POST a la API) -> abre su conversación.
  */
 import React, { useState } from 'react';
 import { View, Text, ScrollView, KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Check } from 'lucide-react-native';
+import { Aviso } from '../components/Aviso';
 import { COLORES } from '../constants/colores';
 import { TIPOGRAFIA } from '../constants/tipografia';
 import { MEDIDAS } from '../constants/medidas';
@@ -24,15 +25,25 @@ export default function NuevoContactoScreen() {
   const [nombre, setNombre] = useState('');
   const [tipo, setTipo] = useState(TIPOS_CONTACTO[0]);
   const [intentoGuardar, setIntentoGuardar] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [errorServidor, setErrorServidor] = useState('');
 
   const errorNombre = intentoGuardar && !nombre.trim() ? 'Escribe el nombre del contacto.' : '';
 
-  const guardar = () => {
+  const guardar = async () => {
     setIntentoGuardar(true);
+    setErrorServidor('');
     if (!nombre.trim()) return;
-    const id = agregarContacto({ nombre, tipo });
-    // Reemplaza esta pantalla por la conversación del contacto recién creado
-    router.replace(`/contacto/${id}`);
+    setGuardando(true);
+    try {
+      const id = await agregarContacto({ nombre, tipo });
+      // Reemplaza esta pantalla por la conversación del contacto recién creado
+      router.replace(`/contacto/${id}`);
+    } catch (error) {
+      setErrorServidor(error.message || 'No se pudo guardar. Revisa tu conexión.');
+    } finally {
+      setGuardando(false);
+    }
   };
 
   return (
@@ -75,8 +86,9 @@ export default function NuevoContactoScreen() {
             </View>
           </ScrollView>
 
+          {!!errorServidor && <Aviso tipo="error" mensaje={errorServidor} />}
           <PanelAcciones>
-            <Boton etiqueta="Guardar contacto" tipo="primario" Icono={Check} onPress={guardar} />
+            <Boton etiqueta="Guardar contacto" tipo="primario" Icono={Check} onPress={guardar} cargando={guardando} />
           </PanelAcciones>
         </View>
       </KeyboardAvoidingView>

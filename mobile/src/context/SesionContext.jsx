@@ -1,12 +1,14 @@
 /**
  * CONTEXT · Sesión del estudiante (Firebase Authentication + perfil en MongoDB)
  * estado:
- *  - 'cargando'   → la app está revisando si había una sesión guardada en el teléfono
- *  - 'sinSesion'  → mostrar Acceso
- *  - 'sinPerfil'  → la cuenta de Firebase existe pero falta el perfil en SeñaCampus (Crear cuenta)
- *  - 'listo'      → perfil cargado, se entra a la app
- * Si el servidor no responde (sin internet), con una sesión válida se entra igual en modo
- * "sin conexión" con el nombre guardado en Firebase.
+ *  - 'cargando'     → la app está revisando si había una sesión guardada en el teléfono
+ *  - 'sinSesion'    → mostrar Acceso
+ *  - 'sinVerificar' → la cuenta existe pero falta tocar el enlace que llegó al correo institucional
+ *  - 'sinPerfil'    → cuenta verificada pero sin perfil en SeñaCampus (Completar perfil)
+ *  - 'listo'        → perfil cargado, se entra a la app
+ * Verificar el correo asegura que solo entre quien tiene acceso a esa casilla de la universidad
+ * (el servidor también lo exige). Si el servidor no responde (sin internet), con una sesión
+ * verificada se entra igual en modo "sin conexión" con el nombre guardado en Firebase.
  */
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
@@ -14,6 +16,7 @@ import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   sendPasswordResetEmail,
+  sendEmailVerification,
   updateProfile,
   signOut,
 } from 'firebase/auth';
@@ -35,18 +38,28 @@ export function SesionProvider({ children }) {
   const [sinConexion, setSinConexion] = useState(false);
   // Mientras se crea una cuenta, el aviso de Firebase no debe buscar un perfil que aún no existe
   const registrandoRef = useRef(false);
+  // Datos de Crear cuenta que esperan la verificación del correo para guardarse en el servidor
+  const perfilPendienteRef = useRef(null);
 
-  // Carga el perfil del servidor para la cuenta actual
+  // Crea el perfil pendiente (si hay) o carga el existente
   const cargarPerfil = useCallback(async (usuarioFirebase) => {
     try {
-      const datos = await obtenerPerfil();
+      let datos;
+      if (perfilPendienteRef.current) {
+        datos = await crearPerfil(perfilPendienteRef.current);
+        perfilPendienteRef.current = null;
+      } else {
+        datos = await obtenerPerfil();
+      }
       setPerfil(datos);
       setSinConexion(false);
       setEstado('listo');
     } catch (error) {
       if (error.estado === 404) {
         setEstado('sinPerfil');
-      } else if (error.estado === 401) {
+      } else if (error.estado === 403 && !usuarioFirebase.emailVerified) {
+        setEstado('sinVerificar');
+      } else if (error.estado === 401 || error.estado === 403) {
         await signOut(auth);
       } else {
         // Sin servidor: se entra con lo que sabe Firebase
@@ -69,6 +82,10 @@ export function SesionProvider({ children }) {
         return;
       }
       if (registrandoRef.current) return;
+      if (!usuarioFirebase.emailVerified) {
+        setEstado('sinVerificar');
+        return;
+      }
       setEstado('cargando');
       cargarPerfil(usuarioFirebase);
     });
@@ -87,35 +104,68 @@ export function SesionProvider({ children }) {
     }
   }, []);
 
-  // Crea la cuenta en Firebase y luego el perfil en MongoDB
+  // Crear cuenta: Firebase + correo de verificación. El perfil se guarda al verificar.
+  // Si la cuenta ya está verificada (solo faltaba el perfil), se guarda de inmediato.
   const registrar = useCallback(async ({ nombre, apellido, sede, correo, clave }) => {
     exigirFirebase();
+    const datosPerfil = { nombre: nombre.trim(), apellido: apellido.trim(), sede };
     let usuarioFirebase = auth.currentUser;
+
+    if (usuarioFirebase?.emailVerified) {
+      try {
+        const datos = await crearPerfil(datosPerfil);
+        setPerfil(datos);
+        setSinConexion(false);
+        setEstado('listo');
+        return;
+      } catch (error) {
+        const campos = error.campos ? Object.values(error.campos).join(' ') : '';
+        throw new Error(campos || error.message);
+      }
+    }
+
     registrandoRef.current = true;
     try {
       if (!usuarioFirebase) {
         const credencial = await createUserWithEmailAndPassword(auth, correo.trim().toLowerCase(), clave);
         usuarioFirebase = credencial.user;
       }
-      await updateProfile(usuarioFirebase, { displayName: `${nombre.trim()} ${apellido.trim()}` }).catch(() => {});
+      await updateProfile(usuarioFirebase, { displayName: `${datosPerfil.nombre} ${datosPerfil.apellido}` }).catch(() => {});
+      await sendEmailVerification(usuarioFirebase);
+      perfilPendienteRef.current = datosPerfil;
+      setCuenta(usuarioFirebase);
+      setEstado('sinVerificar');
     } catch (error) {
-      registrandoRef.current = false;
       throw new Error(mensajeFirebase(error));
-    }
-    try {
-      const datos = await crearPerfil({ nombre: nombre.trim(), apellido: apellido.trim(), sede });
-      setPerfil(datos);
-      setSinConexion(false);
-      setEstado('listo');
-    } catch (error) {
-      // La cuenta de Firebase quedó creada: al reintentar solo falta el perfil
-      setEstado('sinPerfil');
-      const campos = error.campos ? Object.values(error.campos).join(' ') : '';
-      throw new Error(campos || error.message);
     } finally {
       registrandoRef.current = false;
     }
   }, []);
+
+  const reenviarVerificacion = useCallback(async () => {
+    exigirFirebase();
+    if (!auth.currentUser) return;
+    try {
+      await sendEmailVerification(auth.currentUser);
+    } catch (error) {
+      throw new Error(mensajeFirebase(error));
+    }
+  }, []);
+
+  // "Ya lo verifiqué": recarga la cuenta y, si está verificada, pide un token nuevo
+  // (el servidor lee la verificación desde el token) y continúa al perfil.
+  const comprobarVerificacion = useCallback(async () => {
+    exigirFirebase();
+    const usuarioFirebase = auth.currentUser;
+    if (!usuarioFirebase) return false;
+    await usuarioFirebase.reload();
+    if (!auth.currentUser.emailVerified) return false;
+    await auth.currentUser.getIdToken(true);
+    setCuenta(auth.currentUser);
+    setEstado('cargando');
+    await cargarPerfil(auth.currentUser);
+    return true;
+  }, [cargarPerfil]);
 
   const recuperarClave = useCallback(async (correo) => {
     exigirFirebase();
@@ -127,12 +177,25 @@ export function SesionProvider({ children }) {
   }, []);
 
   const cerrarSesion = useCallback(async () => {
+    perfilPendienteRef.current = null;
     if (auth) await signOut(auth);
   }, []);
 
   return (
     <SesionContext.Provider
-      value={{ estado, cuenta, perfil, sinConexion, iniciarSesion, registrar, recuperarClave, cerrarSesion, firebaseConfigurado }}
+      value={{
+        estado,
+        cuenta,
+        perfil,
+        sinConexion,
+        iniciarSesion,
+        registrar,
+        reenviarVerificacion,
+        comprobarVerificacion,
+        recuperarClave,
+        cerrarSesion,
+        firebaseConfigurado,
+      }}
     >
       {children}
     </SesionContext.Provider>

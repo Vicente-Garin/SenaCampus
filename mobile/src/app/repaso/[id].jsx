@@ -36,9 +36,16 @@ const senasSinServidor = (texto) =>
 
 export default function RepasoClaseScreen() {
   const { id } = useLocalSearchParams();
-  const { transcripciones, buscarClase } = useClases();
+  const { transcripciones, buscarClase, cargarTranscripcion } = useClases();
   const clase = buscarClase(id);
-  const fragmentos = useMemo(() => transcripciones[id] || [], [transcripciones, id]);
+  const fragmentos = useMemo(() => (clase && transcripciones[clase.id]) || [], [transcripciones, clase]);
+  const [textoListo, setTextoListo] = useState(false);
+
+  // La transcripción se pide al servidor al abrir el repaso (si no estaba en memoria)
+  useEffect(() => {
+    if (!clase) return;
+    cargarTranscripcion(clase.id).catch(() => {}).finally(() => setTextoListo(true));
+  }, [clase?.id, cargarTranscripcion]);
 
   // pasos = cada seña de la clase, en orden: [{ frase, sena }]
   const [pasos, setPasos] = useState([]);
@@ -134,7 +141,7 @@ export default function RepasoClaseScreen() {
         {fragmentos.length === 0 ? (
           <Aviso
             tipo="info"
-            mensaje="Esta clase de ejemplo no tiene la transcripción cargada. Las clases que traduzcas sí se pueden repasar."
+            mensaje={textoListo ? 'Esta clase no tiene texto para repasar.' : 'Cargando la clase…'}
           />
         ) : (
           <ScrollView contentContainerStyle={styles.cuerpo} showsVerticalScrollIndicator={false}>

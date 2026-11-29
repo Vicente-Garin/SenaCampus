@@ -23,7 +23,8 @@ export default function AsignaturasScreen() {
   const router = useRouter();
   const { perfil } = useSesion();
   // El contador de clases sale del estado compartido: sube al guardar una clase
-  const { asignaturas, clasesPorAsignatura, ultimaAsignaturaId } = useClases();
+  const { asignaturas, clasesPorAsignatura, ultimaAsignaturaId, cargando, errorCarga, recargar } = useClases();
+  const { sinConexion } = useSesion();
   // "Retomar…" abre la última asignatura que se tradujo (si todavía existe)
   const ultima = asignaturas.find((a) => a.id === ultimaAsignaturaId);
 
@@ -33,7 +34,7 @@ export default function AsignaturasScreen() {
         {/* 1. Encabezado (franja de color): saludo, ajustes y próxima clase */}
         <BandaEncabezado>
           <View style={styles.encabezado}>
-            {/* El nombre viene de data/mockData.js (USUARIO), no está escrito a mano */}
+            {/* El nombre viene del perfil del estudiante (MongoDB) */}
             <Text style={styles.titulo}>Hola{perfil?.nombre ? `, ${perfil.nombre}` : ''}</Text>
             <Pressable
               accessibilityRole="button"
@@ -50,7 +51,18 @@ export default function AsignaturasScreen() {
             </Pressable>
           </View>
           <Text style={styles.subtitulo}>¿Qué clase vas a seguir hoy?</Text>
-          <Aviso tipo="info" mensaje="Próxima clase: Tecnologías Web y Móviles, hoy a las 10:15." />
+          {/* Estado de la carga desde la nube */}
+          {sinConexion ? (
+            <Aviso tipo="advertencia" mensaje="Sin conexión con el servidor: no se pueden mostrar tus asignaturas." />
+          ) : errorCarga ? (
+            <Pressable onPress={recargar} accessibilityRole="button" accessibilityLabel="Reintentar cargar asignaturas">
+              <Aviso tipo="error" mensaje={`${errorCarga} Toca para reintentar.`} />
+            </Pressable>
+          ) : cargando && asignaturas.length === 0 ? (
+            <Aviso tipo="info" mensaje="Cargando tus asignaturas…" />
+          ) : asignaturas.length === 0 ? (
+            <Aviso tipo="info" mensaje="Agrega tu primera asignatura para empezar a traducir sus clases." />
+          ) : null}
         </BandaEncabezado>
 
         {/* 2. Contenido: lo más usado (tus asignaturas) arriba; "Agregar" al final de la lista,
@@ -62,6 +74,8 @@ export default function AsignaturasScreen() {
           data={asignaturas}
           keyExtractor={(item) => item.id}
           extraData={clasesPorAsignatura}
+          refreshing={cargando}
+          onRefresh={recargar}
           contentContainerStyle={styles.lista}
           showsVerticalScrollIndicator={false}
           renderItem={({ item }) => (

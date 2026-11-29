@@ -1,14 +1,30 @@
-import React, { createContext, useContext, useState } from 'react';
-import { ASIGNATURAS, CLASES_POR_ASIGNATURA, TRANSCRIPCIONES } from '../data/mockData';
-
-// Estado compartido de las asignaturas y de las clases guardadas.
-// Vive en el layout raíz (src/app/_layout.jsx), así que todas las pantallas leen
-// los mismos datos: lo que se guarda en Traducir aparece en el Detalle de la asignatura.
+/**
+ * CONTEXT · Asignaturas y clases guardadas (conectado a la API → MongoDB Atlas)
+ * Vive en el layout raíz: todas las pantallas leen los mismos datos.
+ * - Al iniciar sesión se cargan las asignaturas del estudiante y el historial de cada una.
+ * - Las transcripciones se piden recién al abrir una clase (cargarTranscripcion).
+ * - guardarClase() responde al tiro (la app no espera al servidor para mostrar el Resumen)
+ *   y sube la clase en segundo plano; si no hay conexión, queda marcada como pendiente.
+ */
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useSesion } from './SesionContext';
+import {
+  listarAsignaturas,
+  detalleAsignatura,
+  crearAsignatura,
+  guardarClaseEnServidor,
+  obtenerClase,
+  eliminarClaseEnServidor,
+} from '../services/api';
 
 const MESES = [
   'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
   'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
 ];
+const NOMBRE_DIA = {
+  lunes: 'lunes', martes: 'martes', miercoles: 'miércoles', jueves: 'jueves', viernes: 'viernes', sabado: 'sábado',
+};
+const GLOSA_VALIDA = /^GL_[A-Z0-9_]+$/;
 
 const ClasesContext = createContext(null);
 
@@ -20,99 +36,237 @@ function formatearDuracion(segundos) {
   return horas > 0 ? `${horas} h ${resto} min` : `${resto} min`;
 }
 
+const textoFecha = (fecha) => {
+  const d = new Date(fecha);
+  return `Clase del ${d.getDate()} de ${MESES[d.getMonth()]}`;
+};
+
+const horaDe = (fecha) => {
+  const d = new Date(fecha);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
+// { dias: ['lunes','miercoles'], inicio: '10:15', fin: '11:45' } → "Lunes y miércoles, 10:15 – 11:45"
+function textoHorario(horario) {
+  if (!horario?.dias?.length) return 'Horario por definir';
+  const dias = horario.dias.map((d) => NOMBRE_DIA[d] || d);
+  const lista = dias.length === 1 ? dias[0] : `${dias.slice(0, -1).join(', ')} y ${dias[dias.length - 1]}`;
+  const horas = horario.fin ? `${horario.inicio} – ${horario.fin}` : horario.inicio;
+  return `${lista.charAt(0).toUpperCase()}${lista.slice(1)}, ${horas}`;
+}
+
+// Documento de la API → forma que usan las pantallas
+const aAsignatura = (a) => ({
+  id: String(a._id),
+  nombre: a.nombre,
+  sala: a.sala,
+  profesor: a.profesor,
+  horario: textoHorario(a.horario),
+  color: a.color,
+});
+
+const aClase = (c, asignaturaId) => ({
+  id: String(c._id),
+  asignaturaId: String(c.asignaturaId || asignaturaId),
+  fecha: textoFecha(c.fecha),
+  fechaISO: new Date(c.fecha).toISOString(),
+  duracion: formatearDuracion(c.duracionSegundos),
+  palabras: c.palabras,
+  deletreadas: c.deletreadas || [],
+});
+
+const aFragmentos = (clase) =>
+  (clase.fragmentos || []).map((f) => ({ hora: horaDe(f.marcaTiempo), texto: f.texto, claves: f.claves || [] }));
+
 export function ClasesProvider({ children }) {
-  // Valores iniciales: los datos de ejemplo de mockData.js
-  const [asignaturas, setAsignaturas] = useState(ASIGNATURAS);
-  const [clasesPorAsignatura, setClasesPorAsignatura] = useState(CLASES_POR_ASIGNATURA);
-  const [transcripciones, setTranscripciones] = useState(TRANSCRIPCIONES);
+  const { estado: estadoSesion, sinConexion } = useSesion();
+
+  const [asignaturas, setAsignaturas] = useState([]);
+  const [clasesPorAsignatura, setClasesPorAsignatura] = useState({});
+  const [transcripciones, setTranscripciones] = useState({});
   // Última asignatura que se abrió en Traducir: la usa el botón "Retomar…" de Asignaturas.
-  // Empieza en la de la última clase de ejemplo (Tecnologías Web y Móviles).
-  const [ultimaAsignaturaId, setUltimaAsignaturaId] = useState(ASIGNATURAS[0]?.id ?? null);
+  const [ultimaAsignaturaId, setUltimaAsignaturaId] = useState(null);
+  const [cargando, setCargando] = useState(false);
+  const [errorCarga, setErrorCarga] = useState(null);
+  // Id temporal (clase recién guardada) → id real del servidor, para no romper el Resumen abierto
+  const aliasRef = useRef({});
+  // Copia de las transcripciones para consultarlas sin esperar un redibujo
+  const transcripcionesRef = useRef({});
+  useEffect(() => {
+    transcripcionesRef.current = transcripciones;
+  }, [transcripciones]);
+
+  // Trae asignaturas e historiales desde la API
+  const recargar = useCallback(async () => {
+    setCargando(true);
+    setErrorCarga(null);
+    try {
+      const lista = await listarAsignaturas();
+      const detalles = await Promise.all(lista.map((a) => detalleAsignatura(a._id)));
+      const porAsignatura = {};
+      let masReciente = null;
+      detalles.forEach(({ asignatura, historial }) => {
+        const id = String(asignatura._id);
+        porAsignatura[id] = historial.map((c) => aClase(c, id));
+        const primera = porAsignatura[id][0];
+        if (primera && (!masReciente || primera.fechaISO > masReciente.fechaISO)) masReciente = primera;
+      });
+      setAsignaturas(lista.map(aAsignatura));
+      setClasesPorAsignatura((prev) => {
+        // Conserva las clases que todavía no se pudieron subir (pendientes)
+        const siguiente = { ...porAsignatura };
+        for (const [id, clases] of Object.entries(prev)) {
+          const pendientes = clases.filter((c) => c.pendiente);
+          if (pendientes.length && siguiente[id]) siguiente[id] = [...pendientes, ...siguiente[id]];
+        }
+        return siguiente;
+      });
+      setUltimaAsignaturaId((prev) =>
+        prev && lista.some((a) => String(a._id) === prev) ? prev : masReciente?.asignaturaId ?? null
+      );
+    } catch (error) {
+      setErrorCarga(error.message || 'No se pudieron cargar tus asignaturas.');
+    } finally {
+      setCargando(false);
+    }
+  }, []);
+
+  // Al entrar se cargan los datos; al cerrar sesión se borran de la memoria
+  useEffect(() => {
+    if (estadoSesion === 'listo' && !sinConexion) {
+      recargar();
+    } else if (estadoSesion === 'sinSesion') {
+      setAsignaturas([]);
+      setClasesPorAsignatura({});
+      setTranscripciones({});
+      setUltimaAsignaturaId(null);
+      aliasRef.current = {};
+    }
+  }, [estadoSesion, sinConexion, recargar]);
+
+  const resolverId = (id) => aliasRef.current[id] || id;
 
   /**
-   * Guarda una clase nueva y devuelve su id.
-   * - asignaturaId: a qué asignatura pertenece (ej. 'twm')
-   * - fragmentos: [{ hora, texto, claves }] con lo que se tradujo
+   * Guarda una clase nueva y devuelve su id (temporal, se reemplaza al confirmar el servidor).
+   * - fragmentos: [{ hora, marcaTiempo, texto, claves, glosas }] con lo que se tradujo
    * - segundos: cuánto duró la sesión
    */
   const guardarClase = ({ asignaturaId, fragmentos, segundos, deletreadas = [] }) => {
     const ahora = new Date();
-    const id = `c-${ahora.getTime()}`;
-    const palabras = fragmentos.reduce(
-      (total, f) => total + f.texto.split(/\s+/).filter(Boolean).length,
-      0
-    );
+    const idTemporal = `local-${ahora.getTime()}`;
+    const duracionSegundos = Math.min(21600, Math.max(1, Math.round(segundos)));
+    const palabras = fragmentos.reduce((total, f) => total + f.texto.split(/\s+/).filter(Boolean).length, 0);
     const nueva = {
-      id,
+      id: idTemporal,
       asignaturaId,
-      fecha: `Clase del ${ahora.getDate()} de ${MESES[ahora.getMonth()]}`,
-      duracion: formatearDuracion(segundos),
+      fecha: textoFecha(ahora),
+      fechaISO: ahora.toISOString(),
+      duracion: formatearDuracion(duracionSegundos),
       palabras,
       deletreadas,
+      pendiente: true,
     };
 
-    // Se crea un objeto NUEVO (no se modifica el anterior): así React detecta el cambio
-    // y vuelve a dibujar todas las pantallas que usan estos datos.
-    setClasesPorAsignatura((prev) => ({
-      ...prev,
-      [asignaturaId]: [nueva, ...(prev[asignaturaId] || [])],
-    }));
-    setTranscripciones((prev) => ({ ...prev, [id]: fragmentos }));
+    // Objetos NUEVOS (no se modifica el anterior): así React redibuja las pantallas
+    setClasesPorAsignatura((prev) => ({ ...prev, [asignaturaId]: [nueva, ...(prev[asignaturaId] || [])] }));
+    setTranscripciones((prev) => ({ ...prev, [idTemporal]: fragmentos }));
     setUltimaAsignaturaId(asignaturaId);
-    return id;
+
+    // Sube la clase en segundo plano
+    const inicio = new Date(ahora.getTime() - duracionSegundos * 1000);
+    guardarClaseEnServidor({
+      asignaturaId,
+      fecha: inicio.toISOString(),
+      duracionSegundos,
+      fragmentos: fragmentos.map((f) => ({
+        marcaTiempo: f.marcaTiempo || ahora.toISOString(),
+        texto: f.texto,
+        claves: f.claves || [],
+        glosas: (f.glosas || []).filter((g) => GLOSA_VALIDA.test(g)),
+      })),
+      deletreadas,
+    })
+      .then((guardada) => {
+        const idReal = String(guardada._id);
+        aliasRef.current[idTemporal] = idReal;
+        setClasesPorAsignatura((prev) => ({
+          ...prev,
+          [asignaturaId]: (prev[asignaturaId] || []).map((c) =>
+            c.id === idTemporal ? { ...c, id: idReal, pendiente: false } : c
+          ),
+        }));
+        setTranscripciones((prev) => {
+          const { [idTemporal]: frags, ...resto } = prev;
+          return { ...resto, [idReal]: frags };
+        });
+      })
+      .catch(() => {
+        // Queda en el teléfono marcada como pendiente (se ve en el historial)
+      });
+
+    return idTemporal;
   };
 
   /**
-   * Crea una asignatura nueva (desde la pantalla Nueva asignatura) y devuelve su id.
-   * Solo el nombre es obligatorio; lo demás queda "Por definir" si viene vacío.
+   * Crea una asignatura en el servidor y devuelve su id.
+   * horario: { dias: ['lunes', 'miercoles'], inicio: '10:15', fin: '11:45' } o undefined
    */
-  const agregarAsignatura = ({ nombre, sala, profesor, horario }) => {
-    const id = `a-${Date.now()}`;
-    const nueva = {
-      id,
+  const agregarAsignatura = async ({ nombre, sala, profesor, horario }) => {
+    const creada = await crearAsignatura({
       nombre: nombre.trim(),
-      sala: sala.trim() || 'Por definir',
-      profesor: profesor.trim() || 'Profesor/a por definir',
-      horario: horario.trim() || 'Horario por definir',
-    };
-    setAsignaturas((prev) => [...prev, nueva]);
-    setClasesPorAsignatura((prev) => ({ ...prev, [id]: [] })); // empieza sin clases
-    return id;
+      sala: sala.trim(),
+      profesor: profesor.trim(),
+      ...(horario ? { horario } : {}),
+    });
+    const nueva = aAsignatura(creada);
+    setAsignaturas((prev) => [...prev, nueva].sort((a, b) => a.nombre.localeCompare(b.nombre)));
+    setClasesPorAsignatura((prev) => ({ ...prev, [nueva.id]: [] })); // empieza sin clases
+    return nueva.id;
   };
 
-  /**
-   * Elimina una clase guardada y su transcripción (pantalla Transcripción → Eliminar).
-   * Igual que al guardar, se crean objetos nuevos para que React redibuje el historial.
-   */
-  const eliminarClase = (id) => {
+  // Elimina una clase (pantalla Transcripción → Eliminar)
+  const eliminarClase = async (idClase) => {
+    const id = resolverId(idClase);
+    if (!id.startsWith('local-')) await eliminarClaseEnServidor(id);
     setClasesPorAsignatura((prev) => {
       const siguiente = {};
       for (const [asignaturaId, lista] of Object.entries(prev)) {
-        siguiente[asignaturaId] = lista.filter((c) => c.id !== id);
+        siguiente[asignaturaId] = lista.filter((c) => c.id !== id && c.id !== idClase);
       }
       return siguiente;
     });
     setTranscripciones((prev) => {
-      const { [id]: _eliminada, ...resto } = prev;
+      const { [id]: _a, [idClase]: _b, ...resto } = prev;
       return resto;
     });
   };
 
-  // Busca una clase por su id en todas las asignaturas
-  const buscarClase = (id) => {
+  // Busca una clase por su id (acepta el id temporal de una clase recién guardada)
+  const buscarClase = (idClase) => {
+    const id = resolverId(idClase);
     for (const lista of Object.values(clasesPorAsignatura)) {
-      const clase = lista.find((c) => c.id === id);
+      const clase = lista.find((c) => c.id === id || c.id === idClase);
       if (clase) return clase;
     }
     return null;
   };
 
+  // Pide la transcripción de una clase guardada (solo la primera vez)
+  const cargarTranscripcion = useCallback(async (idClase) => {
+    const id = aliasRef.current[idClase] || idClase;
+    if (!id || id.startsWith('local-')) return;
+    if (transcripcionesRef.current[id]) return; // ya está en memoria
+    const clase = await obtenerClase(id);
+    setTranscripciones((prev) => ({ ...prev, [id]: aFragmentos(clase) }));
+  }, []);
+
   return (
     <ClasesContext.Provider
       value={{
         asignaturas, agregarAsignatura, clasesPorAsignatura, transcripciones,
-        guardarClase, eliminarClase, buscarClase,
+        guardarClase, eliminarClase, buscarClase, cargarTranscripcion,
         ultimaAsignaturaId, setUltimaAsignaturaId,
+        cargando, errorCarga, recargar,
       }}
     >
       {children}

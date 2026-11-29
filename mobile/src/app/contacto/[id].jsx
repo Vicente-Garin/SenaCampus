@@ -24,13 +24,14 @@ import { useTecladoAbierto } from '../../hooks/useTecladoAbierto';
 export default function ConversacionContactoScreen() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
-  const { buscarContacto, mensajesPorContacto, setMensajesDe, eliminarContacto } = useConversaciones();
+  const { buscarContacto, mensajesPorContacto, setMensajesDe, eliminarContacto, errorGuardado } = useConversaciones();
   const contacto = buscarContacto(id);
 
   const voz = useLeerEnVoz();
   const tecladoAbierto = useTecladoAbierto();
   const [leerActivado, setLeerActivado] = useState(true);
   const [confirmarEliminar, setConfirmarEliminar] = useState(false);
+  const [errorEliminar, setErrorEliminar] = useState('');
 
   const setMensajes = useCallback((cambio) => setMensajesDe(id, cambio), [id, setMensajesDe]);
 
@@ -45,11 +46,15 @@ export default function ConversacionContactoScreen() {
     );
   }
 
-  const eliminar = () => {
+  const eliminar = async () => {
     setConfirmarEliminar(false);
     voz.callar();
-    router.back();
-    eliminarContacto(contacto.id);
+    try {
+      await eliminarContacto(contacto.id);
+      router.back();
+    } catch (error) {
+      setErrorEliminar(error.message || 'No se pudo eliminar. Revisa tu conexión.');
+    }
   };
 
   return (
@@ -79,6 +84,8 @@ export default function ConversacionContactoScreen() {
             </View>
           </BandaEncabezado>
 
+          {!!errorEliminar && <Aviso tipo="error" mensaje={errorEliminar} />}
+          {!!errorGuardado && <Aviso tipo="advertencia" mensaje="No se pudo guardar la conversación en la nube. Se reintentará con el próximo mensaje." />}
           <ChatVoz
             mensajes={mensajesPorContacto[contacto.id] || []}
             setMensajes={setMensajes}

@@ -56,9 +56,10 @@ export default function TraducirScreen() {
 
   // La asignatura llega como parámetro desde Asignaturas o desde el Detalle
   const { asignaturaId } = useLocalSearchParams();
-  const asignatura = asignaturas.find((a) => a.id === asignaturaId) || asignaturas[0];
+  // Sin asignaturas (cuenta nueva) se usa un valor vacío para no romper la pantalla
+  const asignatura = asignaturas.find((a) => a.id === asignaturaId) || asignaturas[0] || { id: null, nombre: '' };
   // Sin asignatura elegida no se traduce: primero se pregunta qué clase es
-  const hayClaseElegida = !!asignaturaId;
+  const hayClaseElegida = !!asignaturaId && asignaturas.some((a) => a.id === asignaturaId);
 
   // useRef guarda datos que NO necesitan redibujar la pantalla
   const inicioRef = useRef(Date.now());
@@ -240,6 +241,9 @@ export default function TraducirScreen() {
                 onPress={() => navigation.setParams({ asignaturaId: item.id })}
               />
             )}
+            ListEmptyComponent={
+              <Aviso tipo="info" mensaje="Todavía no tienes asignaturas. Agrégalas en la pestaña Asignaturas." />
+            }
           />
         </View>
       </SafeAreaView>

@@ -14,13 +14,25 @@ import { Tarjeta } from '../components/Tarjeta';
 import { Boton } from '../components/Boton';
 import { Pantalla, BandaEncabezado, RotuloSeccion, PanelAcciones } from '../components/Secciones';
 import { useClases } from '../context/ClasesContext';
+import { Aviso } from '../components/Aviso';
+import { BarraSuperior } from '../components/BarraSuperior';
 
 export default function ResumenScreen() {
   const router = useRouter();
   // El id de la clase llega como parámetro desde Traducir
   const { claseId } = useLocalSearchParams();
   const { buscarClase } = useClases();
-  const clase = buscarClase(claseId) || buscarClase('c18');
+  const clase = buscarClase(claseId);
+  if (!clase) {
+    return (
+      <Pantalla>
+        <View style={styles.contenedor}>
+          <BarraSuperior textoVolver="Inicio" />
+          <Aviso tipo="info" mensaje="No encontramos esta clase. Revisa el historial de la asignatura." />
+        </View>
+      </Pantalla>
+    );
+  }
   const deletreadas = clase.deletreadas || [];
 
   return (
@@ -35,7 +47,7 @@ export default function ResumenScreen() {
           <Text style={styles.titulo}>¡Clase guardada!</Text>
           <Text style={styles.nombreClase}>{clase.fecha}</Text>
           <Text style={styles.subtitulo}>
-            Ya puedes repasarla cuando quieras, incluso sin conexión.
+            Quedó guardada en tu cuenta: puedes repasarla cuando quieras.
           </Text>
         </BandaEncabezado>
 

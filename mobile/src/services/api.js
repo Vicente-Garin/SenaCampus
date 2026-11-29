@@ -104,3 +104,39 @@ export const obtenerPerfil = async () => (await pedirConSesion('/v1/usuarios/me'
 // Crea el perfil de una cuenta nueva: { nombre, apellido, sede, carrera? }
 export const crearPerfil = async (datos) =>
   (await pedirConSesion('/v1/usuarios', { method: 'POST', body: JSON.stringify(datos) })).data;
+
+// ---------------------------------------------------------------------------
+// Datos del estudiante (todas con la sesión de Firebase)
+// ---------------------------------------------------------------------------
+
+// Asignaturas con contador de clases
+export const listarAsignaturas = async () => (await pedirConSesion('/v1/asignaturas')).data;
+
+// Nueva asignatura: { nombre, sala, profesor, horario: { dias, inicio, fin } | undefined }
+export const crearAsignatura = async (datos) =>
+  (await pedirConSesion('/v1/asignaturas', { method: 'POST', body: JSON.stringify(datos) })).data;
+
+// Detalle e historial de clases (sin transcripción)
+export const detalleAsignatura = async (id) => (await pedirConSesion(`/v1/asignaturas/${id}`)).data;
+
+// Guarda una clase terminada en Traducir
+export const guardarClaseEnServidor = async (datos) =>
+  (await pedirConSesion('/v1/clases', { method: 'POST', body: JSON.stringify(datos) })).data;
+
+// Clase completa con su transcripción
+export const obtenerClase = async (id) => (await pedirConSesion(`/v1/clases/${id}`)).data;
+
+export const eliminarClaseEnServidor = async (id) =>
+  (await pedirConSesion(`/v1/clases/${id}`, { method: 'DELETE' })).data;
+
+// Diálogo → Contactos
+export const listarContactos = async () => (await pedirConSesion('/v1/contactos')).data;
+
+export const crearContactoEnServidor = async (datos) =>
+  (await pedirConSesion('/v1/contactos', { method: 'POST', body: JSON.stringify(datos) })).data;
+
+export const guardarMensajesContacto = async (id, mensajes) =>
+  (await pedirConSesion(`/v1/contactos/${id}/mensajes`, { method: 'PUT', body: JSON.stringify({ mensajes }) })).data;
+
+export const eliminarContactoEnServidor = async (id) =>
+  (await pedirConSesion(`/v1/contactos/${id}`, { method: 'DELETE' })).data;

@@ -27,8 +27,8 @@ import {
 // Mantiene la splash visible hasta que la fuente Nunito termine de cargar
 SplashScreen.preventAutoHideAsync();
 
-// Lleva a cada pantalla según la sesión: Acceso, Crear cuenta o la app
-const RUTAS_PUBLICAS = [undefined, 'registro'];
+// Lleva a cada pantalla según la sesión: Acceso, Verificar correo, Crear cuenta o la app
+const RUTAS_PUBLICAS = [undefined, 'registro', 'verificar'];
 function GuardiaSesion() {
   const { estado } = useSesion();
   const segmentos = useSegments();
@@ -43,6 +43,7 @@ function GuardiaSesion() {
     if (estado === 'cargando') return;
     const enPublica = RUTAS_PUBLICAS.includes(segmentos[0]);
     if (estado === 'sinSesion' && !enPublica) router.replace('/');
+    else if (estado === 'sinVerificar' && segmentos[0] !== 'verificar') router.replace('/verificar');
     else if (estado === 'sinPerfil' && segmentos[0] !== 'registro') router.replace('/registro');
     else if (estado === 'listo' && enPublica) router.replace('/(tabs)');
   }, [estado, segmentos, router]);

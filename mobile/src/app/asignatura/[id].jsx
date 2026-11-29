@@ -13,6 +13,7 @@ import { TIPOGRAFIA } from '../../constants/tipografia';
 import { MEDIDAS } from '../../constants/medidas';
 import { useClases } from '../../context/ClasesContext';
 import { BarraSuperior } from '../../components/BarraSuperior';
+import { Aviso } from '../../components/Aviso';
 import { Tarjeta } from '../../components/Tarjeta';
 import { Boton } from '../../components/Boton';
 import { Pantalla, BandaEncabezado, RotuloSeccion, PanelAcciones } from '../../components/Secciones';
@@ -24,8 +25,19 @@ export default function DetalleAsignaturaScreen() {
 
   // Asignatura e historial desde el estado compartido (incluye las recién creadas)
   const { asignaturas, clasesPorAsignatura } = useClases();
-  const asignatura = asignaturas.find((a) => a.id === id) || asignaturas[0];
-  const clases = clasesPorAsignatura[asignatura.id] || [];
+  const asignatura = asignaturas.find((a) => a.id === id);
+  const clases = asignatura ? clasesPorAsignatura[asignatura.id] || [] : [];
+
+  if (!asignatura) {
+    return (
+      <Pantalla>
+        <View style={styles.contenedor}>
+          <BarraSuperior textoVolver="Asignaturas" />
+          <Aviso tipo="info" mensaje="Esta asignatura ya no existe o todavía se está cargando." />
+        </View>
+      </Pantalla>
+    );
+  }
 
   return (
     <Pantalla>

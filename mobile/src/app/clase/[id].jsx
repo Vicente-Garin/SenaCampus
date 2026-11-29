@@ -5,7 +5,7 @@
  * - Interacción: copiar texto (muestra un aviso 2 s con useState + setTimeout).
  * - Eliminar transcripción: pide confirmación, borra la clase del Context y vuelve al historial.
  */
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Copy, Hand, Trash2 } from 'lucide-react-native';
@@ -43,8 +43,19 @@ export default function TranscripcionGuardadaScreen() {
   const [confirmarEliminar, setConfirmarEliminar] = useState(false);
 
   // Datos de la clase desde el estado compartido (incluye las recién guardadas)
-  const { transcripciones, buscarClase, eliminarClase } = useClases();
+  const { transcripciones, buscarClase, eliminarClase, cargarTranscripcion } = useClases();
   const clase = buscarClase(id);
+  const [cargandoTexto, setCargandoTexto] = useState(false);
+  const [errorAccion, setErrorAccion] = useState('');
+
+  // La transcripción se pide al servidor solo al abrir la clase
+  useEffect(() => {
+    if (!clase) return;
+    setCargandoTexto(true);
+    cargarTranscripcion(clase.id)
+      .catch(() => setErrorAccion('No se pudo cargar la transcripción. Revisa tu conexión.'))
+      .finally(() => setCargandoTexto(false));
+  }, [clase?.id, cargarTranscripcion]);
 
   const manejarCopiar = () => {
     setCopiado(true);
@@ -52,10 +63,14 @@ export default function TranscripcionGuardadaScreen() {
   };
 
   // Borra la clase y vuelve al historial de la asignatura
-  const manejarEliminar = () => {
+  const manejarEliminar = async () => {
     setConfirmarEliminar(false);
-    eliminarClase(clase.id);
-    router.back();
+    try {
+      await eliminarClase(clase.id);
+      router.back();
+    } catch (error) {
+      setErrorAccion(error.message || 'No se pudo eliminar. Revisa tu conexión.');
+    }
   };
 
   // Si la clase ya no existe (por ejemplo, recién eliminada) no se muestra nada roto
@@ -95,11 +110,9 @@ export default function TranscripcionGuardadaScreen() {
         {/* 2. Contenido: transcripción */}
         <RotuloSeccion texto="TRANSCRIPCIÓN" />
         <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
-          {fragmentos.length === 0 && (
-            <Aviso
-              tipo="info"
-              mensaje="Esta clase de ejemplo no tiene la transcripción cargada. Las clases que traduzcas sí la guardan."
-            />
+          {!!errorAccion && <Aviso tipo="error" mensaje={errorAccion} />}
+          {fragmentos.length === 0 && !errorAccion && (
+            <Aviso tipo="info" mensaje={cargandoTexto ? 'Cargando la transcripción…' : 'Esta clase no tiene texto guardado.'} />
           )}
           <View style={[styles.cajaTranscripcion, fragmentos.length === 0 && { display: 'none' }]}>
             {fragmentos.map((frag, idx) => (

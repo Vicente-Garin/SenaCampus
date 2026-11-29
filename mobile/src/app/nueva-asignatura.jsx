@@ -3,12 +3,14 @@
  * - Formulario con TextInput controlados (componente CampoTexto).
  * - Horario sin escribir a mano: días con chips y horas solo con números (1015 → 10:15).
  * - Validación: el nombre es obligatorio (prevención de errores).
- * - Guardar -> agregarAsignatura() en el Context -> abre su detalle.
+ * - Guardar -> agregarAsignatura() (POST a la API, MongoDB) -> abre su detalle.
+ * - El horario viaja como { dias, inicio, fin }, igual que lo valida el $jsonSchema de la base.
  */
 import React, { useState } from 'react';
 import { View, Text, ScrollView, KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Check } from 'lucide-react-native';
+import { Aviso } from '../components/Aviso';
 import { COLORES } from '../constants/colores';
 import { TIPOGRAFIA } from '../constants/tipografia';
 import { MEDIDAS } from '../constants/medidas';
@@ -20,12 +22,12 @@ import { Pantalla, BandaEncabezado, RotuloSeccion, PanelAcciones } from '../comp
 import { useClases } from '../context/ClasesContext';
 
 const DIAS = [
-  { corto: 'Lun', largo: 'lunes' },
-  { corto: 'Mar', largo: 'martes' },
-  { corto: 'Mié', largo: 'miércoles' },
-  { corto: 'Jue', largo: 'jueves' },
-  { corto: 'Vie', largo: 'viernes' },
-  { corto: 'Sáb', largo: 'sábado' },
+  { corto: 'Lun', largo: 'lunes', clave: 'lunes' },
+  { corto: 'Mar', largo: 'martes', clave: 'martes' },
+  { corto: 'Mié', largo: 'miércoles', clave: 'miercoles' },
+  { corto: 'Jue', largo: 'jueves', clave: 'jueves' },
+  { corto: 'Vie', largo: 'viernes', clave: 'viernes' },
+  { corto: 'Sáb', largo: 'sábado', clave: 'sabado' },
 ];
 
 // Solo deja números y pone los dos puntos solo: "1015" → "10:15"
@@ -58,7 +60,10 @@ export default function NuevaAsignaturaScreen() {
   const [intentoGuardar, setIntentoGuardar] = useState(false);
 
   // Validación: el nombre es obligatorio (prevención de errores)
-  const errorNombre = intentoGuardar && !nombre.trim() ? 'Escribe el nombre de la asignatura.' : '';
+  const [guardando, setGuardando] = useState(false);
+  const [errorServidor, setErrorServidor] = useState('');
+
+  const errorNombre = intentoGuardar && nombre.trim().length < 3 ? 'Escribe el nombre de la asignatura (mínimo 3 letras).' : '';
 
   // Las horas son opcionales, pero si se escriben deben ser válidas (00:00 a 23:59)
   const errorInicio = intentoGuardar && inicio && !HORA_VALIDA.test(inicio) ? 'Hora no válida. Ej.: 10:15' : '';
@@ -80,14 +85,29 @@ export default function NuevaAsignaturaScreen() {
     return [textoDias, textoHoras].filter(Boolean).join(', ');
   };
 
-  const guardar = () => {
+  const guardar = async () => {
     setIntentoGuardar(true);
+    setErrorServidor('');
     const horasMalas = (inicio && !HORA_VALIDA.test(inicio))
       || (termino && (!HORA_VALIDA.test(termino) || (HORA_VALIDA.test(inicio) && termino <= inicio)));
-    if (!nombre.trim() || horasMalas) return;
-    const id = agregarAsignatura({ nombre, sala, profesor, horario: armarHorario() });
-    // Reemplaza esta pantalla por el detalle de la asignatura recién creada
-    router.replace(`/asignatura/${id}`);
+    if (nombre.trim().length < 3 || horasMalas) return;
+
+    // La base exige al menos un día y la hora de inicio; si falta algo, se guarda sin horario
+    const horario = dias.length && HORA_VALIDA.test(inicio)
+      ? { dias: dias.map((i) => DIAS[i].clave), inicio, ...(HORA_VALIDA.test(termino) ? { fin: termino } : {}) }
+      : undefined;
+
+    setGuardando(true);
+    try {
+      const id = await agregarAsignatura({ nombre, sala, profesor, horario });
+      // Reemplaza esta pantalla por el detalle de la asignatura recién creada
+      router.replace(`/asignatura/${id}`);
+    } catch (error) {
+      const campos = error.campos ? Object.values(error.campos).join(' ') : '';
+      setErrorServidor(campos || error.message || 'No se pudo guardar. Revisa tu conexión.');
+    } finally {
+      setGuardando(false);
+    }
   };
 
   return (
@@ -182,8 +202,9 @@ export default function NuevaAsignaturaScreen() {
           </ScrollView>
 
           {/* 3. Acción */}
+          {!!errorServidor && <Aviso tipo="error" mensaje={errorServidor} />}
           <PanelAcciones>
-            <Boton etiqueta="Guardar asignatura" tipo="primario" Icono={Check} onPress={guardar} />
+            <Boton etiqueta="Guardar asignatura" tipo="primario" Icono={Check} onPress={guardar} cargando={guardando} />
           </PanelAcciones>
         </View>
       </KeyboardAvoidingView>
