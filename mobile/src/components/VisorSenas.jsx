@@ -12,9 +12,11 @@ import { TIPOGRAFIA } from '../constants/tipografia';
 import { MEDIDAS } from '../constants/medidas';
 import { DeletreoAnimado } from './DeletreoAnimado';
 import { letrasDe } from '../data/alfabetoLSCh';
+import { clipDe } from '../data/senasLSCh';
+import { ClipSena, clipsDisponibles } from './ClipSena';
 
-// Visor de Lengua de Señas con intérprete virtual geométrico (sin emoticones) y animación suave
-export function VisorSenas({ estado = 'senando', senaActual = 'PRUEBA', alto = 220, letras, msPorLetra }) {
+// Visor de Lengua de Señas: clip grabado si la glosa lo tiene; si no, intérprete geométrico provisorio
+export function VisorSenas({ estado = 'senando', senaActual = 'PRUEBA', alto = 220, letras, msPorLetra, glosa, velocidad = 1 }) {
   const pulsoManos = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -58,6 +60,19 @@ export function VisorSenas({ estado = 'senando', senaActual = 'PRUEBA', alto = 2
         </View>
       );
     }
+  }
+
+  // Seña con clip grabado: se reproduce en bucle (key: un reproductor nuevo por cada seña)
+  const clip = estado === 'senando' && clipsDisponibles() ? clipDe(glosa) : null;
+  if (clip) {
+    return (
+      <View style={[styles.caja, { height: alto }]}>
+        <ClipSena key={glosa} fuente={clip} velocidad={velocidad} />
+        <View style={styles.capsula}>
+          <Text style={styles.capsulaTexto}>{`Seña · ${senaActual}`}</Text>
+        </View>
+      </View>
+    );
   }
 
   return (

@@ -154,6 +154,8 @@ export default function RepasoClaseScreen() {
               estado={estadoVisor}
               senaActual={paso ? paso.sena.termino.toUpperCase() : '—'}
               letras={paso?.sena.deletreo}
+              glosa={paso?.sena.id}
+              velocidad={FACTOR_VELOCIDAD[indiceVelocidad]}
               msPorLetra={MS_POR_LETRA / FACTOR_VELOCIDAD[indiceVelocidad]}
               alto={200}
             />

@@ -305,6 +305,8 @@ export default function TraducirScreen() {
             estado={traduciendo && !senaActual ? 'cargando' : senaActual?.tipo === 'dactilologia' ? 'deletreo' : 'senando'}
             senaActual={senaActual ? senaActual.termino.toUpperCase() : '—'}
             letras={senaActual?.deletreo}
+            glosa={senaActual?.id}
+            velocidad={FACTOR_VELOCIDAD[indiceVelocidad]}
             msPorLetra={MS_POR_LETRA / FACTOR_VELOCIDAD[indiceVelocidad]}
             alto={200}
           />
