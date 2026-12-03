@@ -16,6 +16,7 @@ import { useClases } from '../../context/ClasesContext';
 import { BarraSuperior } from '../../components/BarraSuperior';
 import { Boton } from '../../components/Boton';
 import { Aviso } from '../../components/Aviso';
+import { FotosClase } from '../../components/FotosClase';
 import { VentanaConfirmacion } from '../../components/VentanaConfirmacion';
 import { Pantalla, BandaEncabezado, RotuloSeccion, PanelAcciones } from '../../components/Secciones';
 
@@ -122,6 +123,10 @@ export default function TranscripcionGuardadaScreen() {
               </View>
             ))}
           </View>
+
+          {/* Fotos de la pizarra: cámara o galería del teléfono */}
+          <RotuloSeccion texto="FOTOS DE LA PIZARRA" />
+          <FotosClase claseId={clase.id} />
         </ScrollView>
 
         {/* 3. Acciones */}

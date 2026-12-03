@@ -98,6 +98,12 @@ const pedirConSesion = async (ruta, opciones = {}) => {
   return pedir(ruta, { ...opciones, headers: { ...opciones.headers, Authorization: `Bearer ${token}` } }, 70000);
 };
 
+// Fotos de la pizarra de una clase (cámara o galería)
+export const listarFotos = async (claseId) => (await pedirConSesion(`/v1/clases/${claseId}/fotos`)).data;
+export const subirFoto = async (claseId, datos) =>
+  (await pedirConSesion(`/v1/clases/${claseId}/fotos`, { method: 'POST', body: JSON.stringify(datos) })).data;
+export const eliminarFotoEnServidor = async (id) => (await pedirConSesion(`/v1/fotos/${id}`, { method: 'DELETE' })).data;
+
 // Perfil del estudiante (GET /v1/usuarios/me). Si la cuenta no tiene perfil: error.estado 404
 export const obtenerPerfil = async () => (await pedirConSesion('/v1/usuarios/me')).data;
 

@@ -49,7 +49,14 @@
       ],
       "expo-audio",
       "expo-asset",
-      "expo-video"
+      "expo-video",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "SeñaCampus usa la cámara para guardar fotos de la pizarra junto a tu clase.",
+          "photosPermission": "SeñaCampus abre tu galería para adjuntar fotos de la pizarra a una clase."
+        }
+      ]
     ],
     "scheme": "senacampus",
     "icon": "./assets/icon.png",

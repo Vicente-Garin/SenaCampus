@@ -1,5 +1,6 @@
 // Pantallas Traducir (guardar), Resumen de sesión y Transcripción
 const { asignaturas, clases, aObjectId } = require('../datos/colecciones');
+const Foto = require('../models/Foto');
 const { noEncontrado, solicitudInvalida } = require('../utils/errores');
 
 const idDeRuta = (req) => {
@@ -64,6 +65,7 @@ const eliminar = async (req, res) => {
   const id = idDeRuta(req);
   const { deletedCount } = await clases().deleteOne({ _id: id, usuarioId: req.usuario._id });
   if (deletedCount === 0) throw noEncontrado('La clase');
+  await Foto.deleteMany({ claseId: id, usuarioId: req.usuario._id });
   res.json({ ok: true, data: { clasesEliminadas: 1 } });
 };
 

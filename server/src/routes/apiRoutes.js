@@ -5,6 +5,7 @@ const usuario = require('../controllers/usuarioController');
 const asignatura = require('../controllers/asignaturaController');
 const clase = require('../controllers/claseController');
 const contacto = require('../controllers/contactoController');
+const foto = require('../controllers/fotoController');
 
 const router = express.Router();
 
@@ -31,6 +32,11 @@ router.post('/clases', clase.guardar);
 router.get('/clases/deletreadas', clase.masDeletreadas);
 router.get('/clases/:id', clase.obtener);
 router.delete('/clases/:id', clase.eliminar);
+
+// Fotos de la pizarra (cámara o galería) de una clase
+router.get('/clases/:id/fotos', foto.listar);
+router.post('/clases/:id/fotos', foto.agregar);
+router.delete('/fotos/:id', foto.eliminar);
 
 // Diálogo → Contactos (conversaciones guardadas)
 router.get('/contactos', contacto.listar);

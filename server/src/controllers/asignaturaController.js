@@ -1,4 +1,5 @@
 // Pantallas Asignaturas, Nueva asignatura y Detalle de asignatura
+const Foto = require('../models/Foto');
 const { asignaturas, clases, aObjectId } = require('../datos/colecciones');
 const { noEncontrado, solicitudInvalida } = require('../utils/errores');
 
@@ -104,6 +105,7 @@ const eliminar = async (req, res) => {
   const resultado = await asignaturas().deleteOne({ _id: id, usuarioId: req.usuario._id });
   if (resultado.deletedCount === 0) throw noEncontrado('La asignatura');
   const { deletedCount } = await clases().deleteMany({ asignaturaId: id, usuarioId: req.usuario._id });
+  await Foto.deleteMany({ asignaturaId: id, usuarioId: req.usuario._id });
   res.json({ ok: true, data: { asignaturasEliminadas: 1, clasesEliminadas: deletedCount } });
 };
 

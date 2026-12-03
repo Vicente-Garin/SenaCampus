@@ -13,6 +13,8 @@ const app = express();
 app.set('trust proxy', 1);
 
 app.use(cors());
+// Las fotos de la pizarra pesan más: solo su ruta acepta un cuerpo mayor
+app.use('/api/v1/clases/:id/fotos', express.json({ limit: '3mb' }));
 app.use(express.json({ limit: '1mb' }));
 
 // Comprobación de salud
