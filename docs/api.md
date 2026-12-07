@@ -1,6 +1,6 @@
 # API de SeñaCampus (Avance N°2)
 
-Backend en **Node.js + Express 5** sobre **MongoDB** (Atlas en la nube o Docker en local). Las consultas son las mismas del Trabajo 3 ([`database/queries/consultas.js`](../database/queries/consultas.js)), y la validación la hace MongoDB con `$jsonSchema`.
+Backend en **Node.js + Express 5** sobre **MongoDB** (Atlas en la nube o Docker en local). Las consultas son las mismas del Trabajo 3 ([`database/queries/consultas.js`](../database/queries/consultas.js)), y los datos se validan dos veces: con los modelos Mongoose ([`server/src/models`](../server/src/models)) y en MongoDB con `$jsonSchema`.
 
 **URL base local:** `http://localhost:5000/api`
 
@@ -57,7 +57,10 @@ Con Firebase, el servidor verifica el token (firma, vencimiento y proyecto con `
 | **Traducir** → Guardar | `POST /api/v1/clases` | `{ "asignaturaId", "fecha", "duracionSegundos", "fragmentos": [{ "marcaTiempo", "texto", "claves", "glosas" }], "deletreadas" }` |
 | **Resumen de sesión** | `GET /api/v1/clases/:id?vista=resumen` | Duración, palabras y deletreadas |
 | **Transcripción** | `GET /api/v1/clases/:id` | Clase completa con sus fragmentos |
-| **Transcripción** → Eliminar | `DELETE /api/v1/clases/:id` | |
+| **Transcripción** → Eliminar | `DELETE /api/v1/clases/:id` | Borra también sus fotos |
+| **Transcripción** → Fotos | `GET /api/v1/clases/:id/fotos` | Fotos de la pizarra de esa clase |
+| **Transcripción** → Agregar foto | `POST /api/v1/clases/:id/fotos` | `{ "imagenBase64", "origen": "camara" | "galeria" }` (JPG o PNG, máx. 1,5 MB, 6 por clase) |
+| **Transcripción** → Eliminar foto | `DELETE /api/v1/fotos/:id` | |
 | **Resumen** (palabras sin seña) | `GET /api/v1/clases/deletreadas?limite=10` | Términos más deletreados (`$unwind` + `$group`) |
 | **Diálogo → Contactos** | `GET /api/v1/contactos` | Contactos con su conversación (el más reciente primero) |
 | **Nuevo contacto** | `POST /api/v1/contactos` | `{ "nombre": "Prof. Andrés Morales", "tipo": "Profesor/a" }` |

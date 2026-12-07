@@ -191,3 +191,139 @@ Cada prompt está citado tal como lo escribí. La fecha corresponde al **commit 
 * **Dependencias de red:** una primera versión cargaba datos desde la API local (IP fija), lo que fallaría en Expo Go durante la defensa. Se dejaron datos de ejemplo en `src/data/mockData.js`, como permite la rúbrica; la conexión con el backend (`src/services/api.js`) queda para el siguiente avance.
 * **Limpieza:** se eliminaron archivos del diseño anterior que ya no se usaban (`theme.js`, `ScreenHeader`, `screens/`, `navigation/`, `App.js`, `index.js`, la ruta `sesion/`).
 * **PowerShell:** los corchetes de `src/app/asignatura/[id].jsx` se interpretaban como comodines; se usó `-LiteralPath`.
+
+---
+
+# Avance N°2 · Integración NoSQL y funcionalidad nativa
+
+## 1. Arquitectura
+
+```mermaid
+flowchart LR
+  subgraph Tel["Teléfono (Expo / React Native)"]
+    P["Pantallas (Expo Router)"] --> E["Estado (Context)"]
+    E --> A["services/api.js"]
+    N["Cámara · Galería · Micrófono"] --> P
+  end
+  F["Firebase Authentication"]
+  subgraph R["Backend en Render (Express)"]
+    M1["autenticar (verifica el token)"] --> C["Controladores"]
+    C --> M2["Modelos Mongoose"]
+  end
+  DB[("MongoDB Atlas<br/>$jsonSchema")]
+  P -- "correo y contraseña" --> F
+  A -- "HTTPS + token" --> M1
+  M2 --> DB
+  C -. "voz natural" .-> V["ElevenLabs"]
+```
+
+La app nunca se conecta directo a la base de datos: todo pasa por la API, que identifica al estudiante con el token de Firebase y solo le entrega sus propios documentos.
+
+## 2. Modelo de datos
+
+| Colección | Modelo Mongoose | Embebido | Referencia |
+| :--- | :--- | :--- | :--- |
+| `usuarios` | `Usuario.js` | `ajustes` | — |
+| `asignaturas` | `Asignatura.js` | `horario` | `usuarioId` |
+| `clases` | `Clase.js` | `fragmentos`, copia de `asignatura` (nombre y color) | `usuarioId`, `asignaturaId` |
+| `contactos` | `Contacto.js` | `mensajes` (máx. 500) | `usuarioId` |
+| `fotos` | `Foto.js` | — | `usuarioId`, `asignaturaId`, `claseId` |
+| `glosas` | `Gloss.js` | `variantes` | — |
+
+Ejemplos (identificadores y datos ficticios):
+
+```json
+// usuarios
+{ "_id": "665000000000000000000001", "firebaseUid": "AbCdEfGhIjKlMnOpQrStUvWx",
+  "nombre": "Ana", "apellido": "Pérez", "correo": "ana.perez@alumnos.ulagos.cl",
+  "rol": "estudiante", "sede": "Osorno",
+  "ajustes": { "textoGrande": false, "subtitulos": true, "vibracion": true, "velocidadSenas": 1 },
+  "creadoEn": "2026-11-28T12:00:00Z" }
+
+// asignaturas
+{ "_id": "665000000000000000000002", "usuarioId": "665000000000000000000001",
+  "nombre": "Bases de Datos", "sala": "B-204", "profesor": "Prof. Soto",
+  "horario": { "dias": ["lunes"], "inicio": "10:00", "fin": "11:20" },
+  "color": "#FAD9CF", "creadaEn": "2026-11-28T12:05:00Z" }
+
+// clases
+{ "_id": "665000000000000000000003", "usuarioId": "665000000000000000000001",
+  "asignaturaId": "665000000000000000000002",
+  "asignatura": { "nombre": "Bases de Datos", "color": "#FAD9CF" },
+  "fecha": "2026-11-30T13:00:00Z", "duracionSegundos": 4500, "palabras": 5, "estado": "finalizada",
+  "fragmentos": [ { "marcaTiempo": "2026-11-30T13:10:00Z", "texto": "Mañana hay prueba del índice",
+    "claves": ["prueba"], "glosas": ["GL_MANANA", "GL_PRUEBA"] } ],
+  "deletreadas": ["índice"] }
+
+// contactos
+{ "_id": "665000000000000000000004", "usuarioId": "665000000000000000000001",
+  "nombre": "Prof. Soto", "tipo": "Profesor/a",
+  "mensajes": [ { "id": "m-1", "lado": "yo", "mensaje": "¿Puede repetir?", "fecha": "2026-11-30T13:20:00Z" } ],
+  "creadoEn": "2026-11-30T13:19:00Z", "actualizadoEn": "2026-11-30T13:20:00Z" }
+
+// fotos
+{ "_id": "665000000000000000000005", "usuarioId": "665000000000000000000001",
+  "asignaturaId": "665000000000000000000002", "claseId": "665000000000000000000003",
+  "tipo": "image/jpeg", "origen": "camara", "imagen": "<datos binarios>", "creadoEn": "2026-11-30T13:25:00Z" }
+```
+
+**Por qué embeber o referenciar**
+
+* **Se embebe** lo que se lee siempre junto con su documento y no crece sin límite: ajustes, horario, fragmentos de una clase y mensajes de un contacto (con tope de 500).
+* **Se referencia** lo que crece mucho o se consulta por separado: un estudiante tiene muchas asignaturas y cada una muchas clases.
+* **Fotos aparte:** la imagen pesa mucho más que el resto; así el historial y la transcripción se consultan sin cargarla.
+* **Referencia extendida:** la clase copia el nombre y color de su asignatura para no hacer otra consulta; al editar la asignatura se actualiza la copia.
+* **Borrado en cascada:** al eliminar una asignatura se eliminan sus clases y fotos.
+
+## 3. Capturas de MongoDB Atlas
+
+_Pendiente: agregar capturas de las colecciones, de un documento de `clases` y de uno de `fotos`, y de las reglas de validación._
+
+## 4. Seguridad
+
+* **Identidad:** Firebase Authentication. El servidor verifica el token y exige correo institucional verificado (`@alumnos.ulagos.cl` o `@ulagos.cl`). La contraseña no se guarda en MongoDB.
+* **Cada estudiante ve solo lo suyo:** las consultas filtran por `usuarioId`.
+* **Validación en dos capas:** modelos Mongoose en el servidor (`strict: 'throw'` rechaza campos desconocidos) y `$jsonSchema` en MongoDB ([`database/schema/esquemas.js`](../database/schema/esquemas.js); la colección `fotos` se valida con su modelo Mongoose). Los errores vuelven como `400` con un mensaje por campo.
+* **Fotos:** se revisa que el archivo sea realmente JPG o PNG, máximo 1,5 MB y 6 por clase.
+* **Secretos:** van en archivos `.env` (ignorados por Git) y en el panel de Render.
+
+| Archivo | Variables (solo nombres) |
+| :--- | :--- |
+| `server/.env` | `PORT`, `MONGO_URI`, `AUTH_MODO`, `FIREBASE_PROJECT_ID`, `ELEVENLABS_API_KEY`, `ELEVENLABS_VOZ_ID` |
+| `mobile/.env` | `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_FIREBASE_API_KEY`, `EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN`, `EXPO_PUBLIC_FIREBASE_PROJECT_ID`, `EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET`, `EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, `EXPO_PUBLIC_FIREBASE_APP_ID` |
+
+`AUTH_MODO=desarrollo` solo se usa en el computador; en Render es `produccion`.
+
+## 5. Funcionalidad nativa: cámara y galería
+
+En la transcripción de una clase guardada, el estudiante adjunta fotos de la pizarra (`expo-image-picker`).
+
+**Recorrido del dato:** cámara o galería → se reduce a 1280 px en JPEG (`expo-image-manipulator`) → `POST /api/v1/clases/:id/fotos` → colección `fotos` → vuelve y se muestra en la clase.
+
+**Permisos:** la cámara se pide recién al usarla, con el mensaje «SeñaCampus usa la cámara para guardar fotos de la pizarra junto a tu clase.». Si se rechaza, la app lo explica y ofrece abrir Ajustes. La galería usa el selector del sistema.
+
+**Estados:** cargando, error con reintentar, vacío y botones desactivados mientras se guarda.
+
+_Pendiente: capturas en el teléfono del permiso, la foto adjunta y el documento resultante en Atlas._
+
+## 6. Bitácora de IA
+
+| Herramienta | Para qué |
+| :--- | :--- |
+| Claude Code | Backend, conexión de la app con la API, Firebase, fotos, modelos Mongoose, pruebas y esta documentación |
+| Generador de imágenes (desde Claude, vía Figma) | Ilustraciones del alfabeto para el deletreo (pendientes de validación con una persona que sepa LSCh) |
+
+**Prompts (tal como se escribieron)**
+
+| Prompt | Resultado |
+| :--- | :--- |
+| *«me gusta pero hay alguna forma que conectes con algo y hagamos nuestros propios dibujos de las manos ? por la caldiad de estas tan bien no se ve»* | El recorte de una imagen se veía borroso; se reemplazó por 27 ilustraciones propias. |
+| *«algo que falta es agregar boton de borrar asignatura o si esta?»* | Faltaba: se agregó con confirmación y borrado en cascada. |
+| *«lo de los clips de seña se me ha complicado porque no encuentro a nadie para realizar que sea profesional…»* | La IA recomendó no generar las señas con imágenes de IA y grabarlas marcadas como provisorias hasta validarlas. El reproductor quedó listo, aún sin videos. |
+| *«si sigue con eso que nose a que te refieres explicame luego continua»* | Explicación de qué es un modelo Mongoose y creación de los modelos de la API. |
+
+**Errores de la IA o del código generado que se corrigieron**
+
+* Una configuración de `expo-image-picker` (`microphonePermission: false`) habría bloqueado el micrófono y roto el reconocimiento de voz; se quitó.
+* La ilustración de la letra B venía con fondo transparente y se veía negra; se compuso sobre blanco.
+* Versiones de `expo` y `expo-router` que no coincidían según Expo Doctor; se actualizaron.

@@ -1,6 +1,8 @@
 // Pantallas Asignaturas, Nueva asignatura y Detalle de asignatura
 const Foto = require('../models/Foto');
-const { asignaturas, clases, aObjectId } = require('../datos/colecciones');
+const Asignatura = require('../models/Asignatura');
+const Clase = require('../models/Clase');
+const { aObjectId } = require('../utils/ids');
 const { noEncontrado, solicitudInvalida } = require('../utils/errores');
 
 const COLOR_POR_DEFECTO = '#FAD9CF';
@@ -33,7 +35,7 @@ const idDeRuta = (req) => {
 
 // GET /api/v1/asignaturas — lista con contador de clases y última clase ($lookup)
 const listar = async (req, res) => {
-  const lista = await asignaturas().aggregate([
+  const lista = await Asignatura.aggregate([
     { $match: { usuarioId: req.usuario._id } },
     {
       $lookup: {
@@ -54,27 +56,25 @@ const listar = async (req, res) => {
       },
     },
     { $sort: { nombre: 1 } },
-  ]).toArray();
+  ]);
   res.json({ ok: true, data: lista });
 };
 
 // POST /api/v1/asignaturas — Nueva asignatura
 const crear = async (req, res) => {
   const datos = limpiarAsignatura(req.body, { esNueva: true });
-  const doc = { usuarioId: req.usuario._id, ...datos, creadaEn: new Date() };
-  const { insertedId } = await asignaturas().insertOne(doc);
-  res.status(201).json({ ok: true, data: { _id: insertedId, ...doc } });
+  const asignatura = await Asignatura.create({ usuarioId: req.usuario._id, ...datos });
+  res.status(201).json({ ok: true, data: asignatura.toObject() });
 };
 
 // GET /api/v1/asignaturas/:id — detalle e historial (sin fragmentos, de la más nueva a la más antigua)
 const detalle = async (req, res) => {
   const id = idDeRuta(req);
-  const asignatura = await asignaturas().findOne({ _id: id, usuarioId: req.usuario._id });
+  const asignatura = await Asignatura.findOne({ _id: id, usuarioId: req.usuario._id }).lean();
   if (!asignatura) throw noEncontrado('La asignatura');
-  const historial = await clases()
-    .find({ asignaturaId: id }, { projection: { fecha: 1, duracionSegundos: 1, palabras: 1, deletreadas: 1 } })
+  const historial = await Clase.find({ asignaturaId: id }, { fecha: 1, duracionSegundos: 1, palabras: 1, deletreadas: 1 })
     .sort({ fecha: -1 })
-    .toArray();
+    .lean();
   res.json({ ok: true, data: { asignatura, historial } });
 };
 
@@ -83,15 +83,15 @@ const actualizar = async (req, res) => {
   const id = idDeRuta(req);
   const cambios = limpiarAsignatura(req.body, { esNueva: false });
   if (Object.keys(cambios).length === 0) throw solicitudInvalida('No hay cambios para guardar.');
-  const actualizada = await asignaturas().findOneAndUpdate(
+  const actualizada = await Asignatura.findOneAndUpdate(
     { _id: id, usuarioId: req.usuario._id },
     { $set: cambios },
-    { returnDocument: 'after' }
-  );
+    { returnDocument: 'after', runValidators: true }
+  ).lean();
   if (!actualizada) throw noEncontrado('La asignatura');
   // Mantiene al día la copia del nombre y color guardada en sus clases (referencia extendida)
   if (cambios.nombre || cambios.color) {
-    await clases().updateMany(
+    await Clase.updateMany(
       { asignaturaId: id },
       { $set: { 'asignatura.nombre': actualizada.nombre, 'asignatura.color': actualizada.color } }
     );
@@ -102,16 +102,16 @@ const actualizar = async (req, res) => {
 // DELETE /api/v1/asignaturas/:id — elimina la asignatura y sus clases (en cascada)
 const eliminar = async (req, res) => {
   const id = idDeRuta(req);
-  const resultado = await asignaturas().deleteOne({ _id: id, usuarioId: req.usuario._id });
+  const resultado = await Asignatura.deleteOne({ _id: id, usuarioId: req.usuario._id });
   if (resultado.deletedCount === 0) throw noEncontrado('La asignatura');
-  const { deletedCount } = await clases().deleteMany({ asignaturaId: id, usuarioId: req.usuario._id });
+  const { deletedCount } = await Clase.deleteMany({ asignaturaId: id, usuarioId: req.usuario._id });
   await Foto.deleteMany({ asignaturaId: id, usuarioId: req.usuario._id });
   res.json({ ok: true, data: { asignaturasEliminadas: 1, clasesEliminadas: deletedCount } });
 };
 
 // GET /api/v1/asignaturas/estadisticas — clases, minutos y palabras por asignatura ($group)
 const estadisticas = async (req, res) => {
-  const data = await clases().aggregate([
+  const data = await Clase.aggregate([
     { $match: { usuarioId: req.usuario._id, estado: 'finalizada' } },
     {
       $group: {
@@ -124,7 +124,7 @@ const estadisticas = async (req, res) => {
       },
     },
     { $sort: { minutosTraducidos: -1 } },
-  ]).toArray();
+  ]);
   res.json({ ok: true, data });
 };
 

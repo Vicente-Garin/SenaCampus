@@ -1,16 +1,16 @@
 // Pantallas Acceso y Ajustes
-const { usuarios } = require('../datos/colecciones');
+const Usuario = require('../models/Usuario');
 const { solicitudInvalida } = require('../utils/errores');
 const { PERFIL } = require('../middlewares/autenticar');
 
-const SEDES = ['Osorno', 'Puerto Montt', 'Chiloé', 'Santiago'];
+const { SEDES } = Usuario;
 const AJUSTES_INICIALES = { textoGrande: false, subtitulos: true, vibracion: true, velocidadSenas: 1 };
 
 const AJUSTES_PERMITIDOS = ['textoGrande', 'subtitulos', 'vibracion', 'velocidadSenas'];
 
 // GET /api/v1/usuarios/me — perfil del estudiante y registro del último acceso
 const obtenerPerfil = async (req, res) => {
-  await usuarios().updateOne({ _id: req.usuario._id }, { $currentDate: { ultimoAcceso: true } });
+  await Usuario.updateOne({ _id: req.usuario._id }, { $currentDate: { ultimoAcceso: true } });
   res.json({ ok: true, data: req.usuario });
 };
 
@@ -23,11 +23,11 @@ const actualizarAjustes = async (req, res) => {
   if (Object.keys(cambios).length === 0) {
     throw solicitudInvalida(`Envía al menos uno de estos ajustes: ${AJUSTES_PERMITIDOS.join(', ')}.`);
   }
-  const actualizado = await usuarios().findOneAndUpdate(
+  const actualizado = await Usuario.findOneAndUpdate(
     { _id: req.usuario._id },
     { $set: cambios },
-    { returnDocument: 'after', projection: PERFIL }
-  );
+    { returnDocument: 'after', projection: PERFIL, runValidators: true }
+  ).lean();
   res.json({ ok: true, data: actualizado });
 };
 
@@ -36,10 +36,10 @@ const actualizarAjustes = async (req, res) => {
 // así nadie puede crear un perfil a nombre de otro correo. Si ya existe, lo devuelve (idempotente).
 const crearPerfil = async (req, res) => {
   const { uid, correo } = req.firebase;
-  const existente = await usuarios().findOne({ $or: [{ firebaseUid: uid }, { correo }] }, { projection: PERFIL });
+  const existente = await Usuario.findOne({ $or: [{ firebaseUid: uid }, { correo }] }, PERFIL).lean();
   if (existente) {
     if (!existente.firebaseUid || existente.firebaseUid !== uid) {
-      await usuarios().updateOne({ _id: existente._id }, { $set: { firebaseUid: uid } });
+      await Usuario.updateOne({ _id: existente._id }, { $set: { firebaseUid: uid } });
     }
     return res.json({ ok: true, data: { ...existente, firebaseUid: uid } });
   }
@@ -65,10 +65,9 @@ const crearPerfil = async (req, res) => {
     creadoEn: new Date(),
     ultimoAcceso: new Date(),
   };
-  // El $jsonSchema de MongoDB valida además el correo institucional (error 121 → 400 por campo)
-  const { insertedId } = await usuarios().insertOne(nuevo);
-  const { creadoEn, ultimoAcceso, ...perfil } = nuevo;
-  res.status(201).json({ ok: true, data: { _id: insertedId, ...perfil } });
+  // El modelo Usuario valida los datos (incluido el correo institucional) → 400 por campo
+  const { creadoEn, ultimoAcceso, ...perfil } = (await Usuario.create(nuevo)).toObject();
+  res.status(201).json({ ok: true, data: perfil });
 };
 
 module.exports = { obtenerPerfil, actualizarAjustes, crearPerfil };

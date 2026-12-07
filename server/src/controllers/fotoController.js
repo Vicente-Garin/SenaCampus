@@ -1,6 +1,7 @@
 // Fotos de la pizarra de una clase (pantalla Transcripción)
 const Foto = require('../models/Foto');
-const { clases, aObjectId } = require('../datos/colecciones');
+const Clase = require('../models/Clase');
+const { aObjectId } = require('../utils/ids');
 const { noEncontrado, solicitudInvalida } = require('../utils/errores');
 
 const MAX_FOTOS_POR_CLASE = 6;
@@ -9,7 +10,7 @@ const MAX_FOTOS_POR_CLASE = 6;
 const claseDelEstudiante = async (req) => {
   const id = aObjectId(req.params.id);
   if (!id) throw solicitudInvalida('El id de la clase no es válido.');
-  const clase = await clases().findOne({ _id: id, usuarioId: req.usuario._id }, { projection: { asignaturaId: 1 } });
+  const clase = await Clase.findOne({ _id: id, usuarioId: req.usuario._id }, { asignaturaId: 1 }).lean();
   if (!clase) throw noEncontrado('La clase');
   return clase;
 };

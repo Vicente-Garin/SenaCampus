@@ -1,5 +1,7 @@
 // Pantallas Traducir (guardar), Resumen de sesión y Transcripción
-const { asignaturas, clases, aObjectId } = require('../datos/colecciones');
+const Asignatura = require('../models/Asignatura');
+const Clase = require('../models/Clase');
+const { aObjectId } = require('../utils/ids');
 const Foto = require('../models/Foto');
 const { noEncontrado, solicitudInvalida } = require('../utils/errores');
 
@@ -9,7 +11,7 @@ const idDeRuta = (req) => {
   return id;
 };
 
-// Convierte un texto de fecha (ISO) en Date; si no es válido deja el valor para que $jsonSchema lo rechace
+// Convierte un texto de fecha (ISO) en Date; si no es válido deja el valor para que el modelo lo rechace
 const aFecha = (valor) => {
   const fecha = new Date(valor);
   return Number.isNaN(fecha.getTime()) ? valor : fecha;
@@ -25,7 +27,7 @@ const guardar = async (req, res) => {
   if (!idAsignatura) throw solicitudInvalida('Elige una asignatura válida.', { asignaturaId: 'Asignatura no válida.' });
   if (!Array.isArray(fragmentos)) throw solicitudInvalida('La transcripción no es válida.', { fragmentos: 'Debe ser una lista.' });
 
-  const asignatura = await asignaturas().findOne({ _id: idAsignatura, usuarioId: req.usuario._id });
+  const asignatura = await Asignatura.findOne({ _id: idAsignatura, usuarioId: req.usuario._id }).lean();
   if (!asignatura) throw noEncontrado('La asignatura');
 
   const doc = {
@@ -44,8 +46,8 @@ const guardar = async (req, res) => {
     })),
     deletreadas: Array.isArray(deletreadas) ? [...new Set(deletreadas)] : deletreadas,
   };
-  const { insertedId } = await clases().insertOne(doc);
-  res.status(201).json({ ok: true, data: { _id: insertedId, ...doc } });
+  const clase = await Clase.create(doc);
+  res.status(201).json({ ok: true, data: clase.toObject() });
 };
 
 // GET /api/v1/clases/:id — clase completa con su transcripción (pantalla Transcripción)
@@ -55,7 +57,7 @@ const obtener = async (req, res) => {
   const projection = req.query.vista === 'resumen'
     ? { asignatura: 1, fecha: 1, duracionSegundos: 1, palabras: 1, deletreadas: 1 }
     : undefined;
-  const clase = await clases().findOne({ _id: id, usuarioId: req.usuario._id }, { projection });
+  const clase = await Clase.findOne({ _id: id, usuarioId: req.usuario._id }, projection).lean();
   if (!clase) throw noEncontrado('La clase');
   res.json({ ok: true, data: clase });
 };
@@ -63,7 +65,7 @@ const obtener = async (req, res) => {
 // DELETE /api/v1/clases/:id — eliminar una transcripción
 const eliminar = async (req, res) => {
   const id = idDeRuta(req);
-  const { deletedCount } = await clases().deleteOne({ _id: id, usuarioId: req.usuario._id });
+  const { deletedCount } = await Clase.deleteOne({ _id: id, usuarioId: req.usuario._id });
   if (deletedCount === 0) throw noEncontrado('La clase');
   await Foto.deleteMany({ claseId: id, usuarioId: req.usuario._id });
   res.json({ ok: true, data: { clasesEliminadas: 1 } });
@@ -72,13 +74,13 @@ const eliminar = async (req, res) => {
 // GET /api/v1/clases/deletreadas — términos sin seña más repetidos ($unwind + $group)
 const masDeletreadas = async (req, res) => {
   const limite = Math.min(Number(req.query.limite) || 10, 50);
-  const data = await clases().aggregate([
+  const data = await Clase.aggregate([
     { $match: { usuarioId: req.usuario._id } },
     { $unwind: '$deletreadas' },
     { $group: { _id: '$deletreadas', veces: { $sum: 1 }, asignaturas: { $addToSet: '$asignatura.nombre' } } },
     { $sort: { veces: -1, _id: 1 } },
     { $limit: limite },
-  ]).toArray();
+  ]);
   res.json({ ok: true, data });
 };
 

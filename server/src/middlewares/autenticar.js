@@ -15,7 +15,7 @@
 // existe el usuario en MongoDB). autenticar: además exige el perfil.
 const { initializeApp, getApps } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
-const { usuarios } = require('../datos/colecciones');
+const Usuario = require('../models/Usuario');
 const { ErrorApi } = require('../utils/errores');
 
 const DOMINIO_INSTITUCIONAL = /@(alumnos\.)?ulagos\.cl$/;
@@ -66,7 +66,7 @@ const autenticar = async (req, res, next) => {
   if (!tieneToken && process.env.AUTH_MODO === 'desarrollo') {
     const correo = (req.get('X-Usuario-Correo') || '').trim().toLowerCase();
     if (!correo) throw new ErrorApi(401, 'Falta el encabezado X-Usuario-Correo (modo desarrollo).');
-    const usuario = await usuarios().findOne({ correo }, { projection: PERFIL });
+    const usuario = await Usuario.findOne({ correo }, PERFIL).lean();
     if (!usuario) throw new ErrorApi(401, 'No existe un usuario con ese correo.');
     req.usuario = usuario;
     return next();
@@ -77,13 +77,13 @@ const autenticar = async (req, res, next) => {
   const { uid, correo } = req.firebase;
 
   // …y luego se busca el perfil por UID; si no está, se une por correo (cuenta creada antes en la base)
-  let usuario = await usuarios().findOne({ firebaseUid: uid }, { projection: PERFIL });
+  let usuario = await Usuario.findOne({ firebaseUid: uid }, PERFIL).lean();
   if (!usuario && correo) {
-    usuario = await usuarios().findOneAndUpdate(
+    usuario = await Usuario.findOneAndUpdate(
       { correo },
       { $set: { firebaseUid: uid } },
       { returnDocument: 'after', projection: PERFIL }
-    );
+    ).lean();
   }
   if (!usuario) {
     throw new ErrorApi(404, 'Tu cuenta aún no tiene perfil en SeñaCampus. Completa tus datos.', { perfil: 'falta' });

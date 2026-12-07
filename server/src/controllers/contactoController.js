@@ -1,10 +1,10 @@
 // Diálogo → Contactos: personas con las que el estudiante conversa seguido.
 // Cada contacto guarda su conversación embebida (colección "contactos").
-const { contactos, aObjectId } = require('../datos/colecciones');
+const Contacto = require('../models/Contacto');
+const { aObjectId } = require('../utils/ids');
 const { noEncontrado, solicitudInvalida } = require('../utils/errores');
 
-const TIPOS = ['Profesor/a', 'Compañero/a', 'Funcionario/a', 'Familia', 'Otro'];
-const MAX_MENSAJES = 500;
+const { TIPOS, MAX_MENSAJES } = Contacto;
 
 const idDeRuta = (req) => {
   const id = aObjectId(req.params.id);
@@ -31,10 +31,9 @@ const limpiarMensajes = (lista) => {
 
 // GET /api/v1/contactos — lista con su conversación, el más reciente primero
 const listar = async (req, res) => {
-  const lista = await contactos()
-    .find({ usuarioId: req.usuario._id }, { projection: { usuarioId: 0 } })
+  const lista = await Contacto.find({ usuarioId: req.usuario._id }, { usuarioId: 0 })
     .sort({ actualizadoEn: -1 })
-    .toArray();
+    .lean();
   res.json({ ok: true, data: lista });
 };
 
@@ -45,9 +44,8 @@ const crear = async (req, res) => {
   if (!nombre) throw solicitudInvalida('Escribe el nombre del contacto.', { nombre: 'Obligatorio.' });
   const ahora = new Date();
   const doc = { usuarioId: req.usuario._id, nombre: nombre.slice(0, 80), tipo, mensajes: [], creadoEn: ahora, actualizadoEn: ahora };
-  const { insertedId } = await contactos().insertOne(doc);
-  const { usuarioId, ...respuesta } = doc;
-  res.status(201).json({ ok: true, data: { _id: insertedId, ...respuesta } });
+  const { usuarioId, ...respuesta } = (await Contacto.create(doc)).toObject();
+  res.status(201).json({ ok: true, data: respuesta });
 };
 
 // PUT /api/v1/contactos/:id/mensajes — guarda la conversación completa
@@ -55,9 +53,10 @@ const crear = async (req, res) => {
 const guardarMensajes = async (req, res) => {
   const id = idDeRuta(req);
   const mensajes = limpiarMensajes(req.body?.mensajes);
-  const { matchedCount } = await contactos().updateOne(
+  const { matchedCount } = await Contacto.updateOne(
     { _id: id, usuarioId: req.usuario._id },
-    { $set: { mensajes, actualizadoEn: new Date() } }
+    { $set: { mensajes, actualizadoEn: new Date() } },
+    { runValidators: true }
   );
   if (matchedCount === 0) throw noEncontrado('El contacto');
   res.json({ ok: true, data: { mensajes: mensajes.length } });
@@ -66,7 +65,7 @@ const guardarMensajes = async (req, res) => {
 // DELETE /api/v1/contactos/:id — elimina el contacto y su conversación
 const eliminar = async (req, res) => {
   const id = idDeRuta(req);
-  const { deletedCount } = await contactos().deleteOne({ _id: id, usuarioId: req.usuario._id });
+  const { deletedCount } = await Contacto.deleteOne({ _id: id, usuarioId: req.usuario._id });
   if (deletedCount === 0) throw noEncontrado('El contacto');
   res.json({ ok: true, data: { contactosEliminados: 1 } });
 };

@@ -2,7 +2,7 @@
 // { ok: false, error: "mensaje para el usuario", campos: { nombre: "mensaje" } }
 const { ErrorApi } = require('../utils/errores');
 
-// Mensajes en español para los campos que valida $jsonSchema (los ve el estudiante en los formularios)
+// Mensajes en español para los campos que validan los modelos Mongoose y $jsonSchema (los ve el estudiante en los formularios)
 const MENSAJES_CAMPO = {
   nombre: 'El nombre es obligatorio (entre 3 y 80 caracteres).',
   sala: 'La sala no puede quedar vacía (máximo 40 caracteres).',
@@ -29,10 +29,24 @@ const camposDesdeValidacion = (errInfo) => {
   return campos;
 };
 
+// Errores de los modelos Mongoose: 'ajustes.velocidadSenas' se informa en el campo 'ajustes'
+const camposDesdeMongoose = (error) => {
+  const rutas = error.errors ? Object.keys(error.errors) : [error.path];
+  return Object.fromEntries(
+    rutas.map((ruta) => {
+      const campo = String(ruta).split('.')[0];
+      return [campo, MENSAJES_CAMPO[campo] || 'Valor no válido.'];
+    })
+  );
+};
+
 // eslint-disable-next-line no-unused-vars
 const manejarErrores = (error, req, res, next) => {
   if (error instanceof ErrorApi) {
     return res.status(error.estado).json({ ok: false, error: error.message, ...(error.detalles && { campos: error.detalles }) });
+  }
+  if (error.name === 'ValidationError' || error.name === 'CastError') {
+    return res.status(400).json({ ok: false, error: 'Revisa los datos ingresados.', campos: camposDesdeMongoose(error) });
   }
   if (error.code === 121) {
     return res.status(400).json({ ok: false, error: 'Revisa los datos ingresados.', campos: camposDesdeValidacion(error.errInfo) });
