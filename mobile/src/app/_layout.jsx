@@ -31,7 +31,7 @@ SplashScreen.preventAutoHideAsync();
 
 // Pantallas que exigen una sesión con perfil
 const PANTALLAS_PRIVADAS = [
-  '(tabs)', 'permisos', 'ajustes', 'resumen', 'nueva-asignatura', 'nuevo-contacto',
+  '(tabs)', 'permisos', 'ajustes', 'ayuda', 'resumen', 'nueva-asignatura', 'nuevo-contacto',
   'asignatura/[id]', 'clase/[id]', 'repaso/[id]', 'contacto/[id]',
 ];
 

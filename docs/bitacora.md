@@ -327,3 +327,20 @@ _Pendiente: capturas en el teléfono del permiso, la foto adjunta y el documento
 * Una configuración de `expo-image-picker` (`microphonePermission: false`) habría bloqueado el micrófono y roto el reconocimiento de voz; se quitó.
 * La ilustración de la letra B venía con fondo transparente y se veía negra; se compuso sobre blanco.
 * Versiones de `expo` y `expo-router` que no coincidían según Expo Doctor; se actualizaron.
+
+---
+
+## Usabilidad: las 10 heurísticas de Nielsen
+
+| # | Heurística | Cómo se cumple en SeñaCampus |
+|---|---|---|
+| 1 | Visibilidad del estado del sistema | Chip «Escuchando / En pausa», barra de volumen, «Guardando…», indicadores de carga |
+| 2 | Relación con el mundo real | Lenguaje del estudiante: asignaturas, clases, sala, pizarra, fecha y hora |
+| 3 | Control y libertad del usuario | Volver, Omitir, Cancelar en cada confirmación, Pausar y Reanudar |
+| 4 | Consistencia y estándares | Mismos componentes, colores e íconos; barra de pestañas estándar |
+| 5 | Prevención de errores | Confirmar antes de borrar o terminar; validación de formularios; cambiar de pestaña no borra una clase con texto o fotos |
+| 6 | Reconocer antes que recordar | Opciones visibles, frases rápidas, botón «Retomar» la última asignatura |
+| 7 | Flexibilidad y eficiencia | Velocidad de las señas, texto grande, subtítulos y vibración configurables; deslizar para actualizar |
+| 8 | Diseño estético y minimalista | Una acción principal por pantalla |
+| 9 | Reconocer y recuperarse de errores | Mensajes en español con la causa y botón para reintentar |
+| 10 | Ayuda y documentación | Bienvenida, permisos explicados y pantalla «Cómo usar SeñaCampus» en Ajustes |

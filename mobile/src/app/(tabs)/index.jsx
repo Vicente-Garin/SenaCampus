@@ -37,7 +37,7 @@ export default function AsignaturasScreen() {
   }, [perfil?.correo]);
   // El contador de clases sale del estado compartido: sube al guardar una clase
   const { asignaturas, clasesPorAsignatura, ultimaAsignaturaId, cargando, errorCarga, recargar } = useClases();
-  const { sinConexion } = useSesion();
+  const { sinConexion, reintentarConexion } = useSesion();
   // "Retomar…" abre la última asignatura que se tradujo (si todavía existe)
   const ultima = asignaturas.find((a) => a.id === ultimaAsignaturaId);
 
@@ -66,7 +66,9 @@ export default function AsignaturasScreen() {
           <Text style={styles.subtitulo}>¿Qué clase vas a seguir hoy?</Text>
           {/* Estado de la carga desde la nube */}
           {sinConexion ? (
-            <Aviso tipo="advertencia" mensaje="Sin conexión con el servidor: no se pueden mostrar tus asignaturas." />
+            <Pressable onPress={reintentarConexion} accessibilityRole="button" accessibilityLabel="Reintentar la conexión">
+              <Aviso tipo="advertencia" mensaje="Sin conexión con el servidor: no se pueden mostrar tus asignaturas. Toca para reintentar." />
+            </Pressable>
           ) : errorCarga ? (
             <Pressable onPress={recargar} accessibilityRole="button" accessibilityLabel="Reintentar cargar asignaturas">
               <Aviso tipo="error" mensaje={`${errorCarga} Toca para reintentar.`} />

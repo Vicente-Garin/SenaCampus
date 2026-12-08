@@ -26,10 +26,14 @@ export function ConversacionesProvider({ children }) {
   const [contactos, setContactos] = useState([]);
   const [mensajesPorContacto, setMensajesPorContacto] = useState({});
   const [errorGuardado, setErrorGuardado] = useState(null);
+  const [cargando, setCargando] = useState(false);
+  const [errorCarga, setErrorCarga] = useState(null);
   const temporizadoresRef = useRef({});
   const pendientesRef = useRef({}); // id → mensajes por subir
 
   const recargar = useCallback(async () => {
+    setCargando(true);
+    setErrorCarga(null);
     try {
       const lista = await listarContactos();
       setContactos(lista.map((c) => ({ id: String(c._id), nombre: c.nombre, tipo: c.tipo })));
@@ -45,7 +49,10 @@ export function ConversacionesProvider({ children }) {
       });
       setMensajesPorContacto(mensajes);
     } catch {
-      // Sin conexión: se mantiene lo que había en memoria
+      // Se mantiene lo que había en memoria y se ofrece reintentar
+      setErrorCarga('No se pudieron cargar tus contactos. Revisa tu conexión.');
+    } finally {
+      setCargando(false);
     }
   }, []);
 
@@ -120,7 +127,7 @@ export function ConversacionesProvider({ children }) {
 
   return (
     <ConversacionesContext.Provider
-      value={{ contactos, mensajesPorContacto, agregarContacto, eliminarContacto, setMensajesDe, buscarContacto, errorGuardado, recargar }}
+      value={{ contactos, mensajesPorContacto, agregarContacto, eliminarContacto, setMensajesDe, buscarContacto, errorGuardado, cargando, errorCarga, recargar }}
     >
       {children}
     </ConversacionesContext.Provider>

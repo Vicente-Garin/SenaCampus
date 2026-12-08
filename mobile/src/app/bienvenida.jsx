@@ -1,6 +1,6 @@
 /**
  * PANTALLA 2 · BIENVENIDA · ruta "/bienvenida"
- * Portada animada y 3 pasos de introducción; se muestra la primera vez, antes de Acceso.
+ * Portada animada y 3 pasos de introducción; es lo primero que se ve sin sesión, antes de Acceso.
  */
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
@@ -13,7 +13,7 @@ import { MEDIDAS } from '../constants/medidas';
 import { LogoAnimado, Aparecer } from '../components/Animaciones';
 import { Boton } from '../components/Boton';
 import { Portada } from '../components/Portada';
-import { marcarVisto } from '../services/primeraVez';
+import { marcarPresentacion } from '../services/primeraVez';
 
 const PASOS = [
   {
@@ -41,7 +41,7 @@ export default function BienvenidaScreen() {
   const esUltimo = paso === PASOS.length - 1;
 
   useEffect(() => {
-    marcarVisto('bienvenida');
+    marcarPresentacion();
   }, []);
 
   const salir = () => router.replace('/');

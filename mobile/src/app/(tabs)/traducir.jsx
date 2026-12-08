@@ -5,10 +5,12 @@
  * - Cada frase terminada se envía al backend (traducirTexto) y sus glosas pasan al visor de señas.
  * - En Expo Go no existe el reconocimiento de voz: se muestra una simulación y un aviso.
  * - Foto de la pizarra durante la clase: se sube junto con la clase al terminar.
+ * - Usa los Ajustes: texto grande, subtítulos, vibración y velocidad inicial.
+ * - Cambiar de pestaña no borra una clase que ya tiene texto o fotos.
  * - Terminar -> confirmación -> espera la última frase -> guardarClase() -> /resumen.
  */
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { View, Text, ScrollView, FlatList, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, FlatList, Vibration, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams, useNavigation, useFocusEffect } from 'expo-router';
 import { Mic, MicOff, RotateCcw, Gauge, Pause, Play, Square, BookOpen, Camera } from 'lucide-react-native';
@@ -17,6 +19,7 @@ import { TIPOGRAFIA } from '../../constants/tipografia';
 import { MEDIDAS } from '../../constants/medidas';
 import { SUBTITULOS_EN_VIVO } from '../../data/mockData';
 import { useClases } from '../../context/ClasesContext';
+import { useSesion } from '../../context/SesionContext';
 import { useVozATexto } from '../../hooks/useVozATexto';
 import { traducirTexto } from '../../services/api';
 import { Chip } from '../../components/Chip';
@@ -54,7 +57,10 @@ const sinTildes = (t) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''
 
 export default function TraducirScreen() {
   const router = useRouter();
-  const { guardarClase, asignaturas, setUltimaAsignaturaId } = useClases();
+  const { guardarClase, asignaturas, setUltimaAsignaturaId, cargando, errorCarga, recargar } = useClases();
+  const { ajustes } = useSesion();
+  const vibrarRef = useRef(ajustes.vibracion);
+  vibrarRef.current = ajustes.vibracion;
   const navigation = useNavigation();
 
   // La asignatura llega como parámetro desde Asignaturas o desde el Detalle
@@ -75,6 +81,11 @@ export default function TraducirScreen() {
 
   const [escuchando, setEscuchando] = useState(true); // intención del usuario (Pausar / Reanudar)
   const [indiceVelocidad, setIndiceVelocidad] = useState(1); // 1x por defecto
+  // La velocidad inicial es la elegida en Ajustes
+  useEffect(() => {
+    const i = FACTOR_VELOCIDAD.indexOf(ajustes.velocidadSenas);
+    if (i >= 0) setIndiceVelocidad(i);
+  }, [ajustes.velocidadSenas]);
   const [ultimaFrase, setUltimaFrase] = useState('');
   const [palabrasConSena, setPalabrasConSena] = useState([]); // se resaltan en el subtítulo
   const [colaSenas, setColaSenas] = useState([]); // [{ id, termino, tipo, deletreo }]
@@ -90,6 +101,7 @@ export default function TraducirScreen() {
     if (!texto) return;
     const fragmento = { hora: horaActual(), marcaTiempo: new Date().toISOString(), texto, claves: [], glosas: [] };
     fragmentosRef.current.push(fragmento);
+    if (vibrarRef.current) Vibration.vibrate(60);
     setUltimaFrase(texto);
 
     setTraduciendo(true);
@@ -172,14 +184,16 @@ export default function TraducirScreen() {
     setIndiceSena(0);
   }, [asignatura.id]);
 
-  // Al salir de Traducir sin terminar, se olvida la asignatura elegida.
+  // Al salir de Traducir se olvida la asignatura solo si no hay nada que perder.
   // useFocusEffect ejecuta la limpieza (return) cuando la pantalla pierde el foco.
   useFocusEffect(
     useCallback(() => {
       setEscuchando(true);
       return () => {
         setEscuchando(false);
-        navigation.setParams({ asignaturaId: undefined });
+        if (!fragmentosRef.current.length && !fotosRef.current.length) {
+          navigation.setParams({ asignaturaId: undefined });
+        }
       };
     }, [navigation])
   );
@@ -242,7 +256,7 @@ export default function TraducirScreen() {
       const limpia = sinTildes(parte.replace(/[^a-zA-Z0-9áéíóúüñÁÉÍÓÚÜÑ]/g, ''));
       const conSena = limpia && palabrasConSena.some((p) => p === limpia || `${p}s` === limpia);
       return conSena ? (
-        <Text key={idx} style={styles.claveSubtitulo}>{parte}</Text>
+        <Text key={idx} style={[styles.claveSubtitulo, ajustes.textoGrande && styles.textoGrande]}>{parte}</Text>
       ) : (
         <Text key={idx}>{parte}</Text>
       );
@@ -276,7 +290,17 @@ export default function TraducirScreen() {
               />
             )}
             ListEmptyComponent={
-              <Aviso tipo="info" mensaje="Todavía no tienes asignaturas. Agrégalas en la pestaña Asignaturas." />
+              errorCarga ? (
+                <>
+                  <Aviso tipo="error" mensaje={errorCarga} />
+                  <Boton etiqueta="Reintentar" tipo="secundario" Icono={RotateCcw} onPress={recargar} />
+                </>
+              ) : (
+                <Aviso
+                  tipo="info"
+                  mensaje={cargando ? 'Cargando tus asignaturas…' : 'Todavía no tienes asignaturas. Agrégalas en la pestaña Asignaturas.'}
+                />
+              )
             }
           />
         </View>
@@ -392,12 +416,22 @@ export default function TraducirScreen() {
             )}
           </ScrollView>
 
-          <RotuloSeccion texto="SUBTÍTULOS" />
-          <View style={styles.cajaSubtitulo} accessibilityLiveRegion="polite">
-            <Text style={[styles.textoSubtitulo, voz.textoParcial ? styles.textoParcial : null]}>
-              {renderizarSubtitulo(subtitulo)}
-            </Text>
-          </View>
+          {ajustes.subtitulos && (
+            <>
+              <RotuloSeccion texto="SUBTÍTULOS" />
+              <View style={styles.cajaSubtitulo} accessibilityLiveRegion="polite">
+                <Text
+                  style={[
+                    styles.textoSubtitulo,
+                    ajustes.textoGrande && styles.textoGrande,
+                    voz.textoParcial ? styles.textoParcial : null,
+                  ]}
+                >
+                  {renderizarSubtitulo(subtitulo)}
+                </Text>
+              </View>
+            </>
+          )}
         </ScrollView>
 
         {/* 3. Acciones */}
@@ -473,6 +507,7 @@ const styles = StyleSheet.create({
   },
   textoSubtitulo: { ...TIPOGRAFIA.cuerpo, color: COLORES.tinta },
   textoParcial: { color: COLORES.tintaSuave }, // frase aún en curso
+  textoGrande: { fontSize: 22, lineHeight: 30 },
   claveSubtitulo: { ...TIPOGRAFIA.cuerpoDestacado, color: COLORES.azul },
   filaInferior: { flexDirection: 'row', gap: 12 },
   flexUno: { flex: 1 },

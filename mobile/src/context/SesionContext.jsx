@@ -22,6 +22,7 @@ import {
 } from 'firebase/auth';
 import { auth, firebaseConfigurado, mensajeFirebase } from '../services/firebase';
 import { obtenerPerfil, crearPerfil, actualizarAjustes } from '../services/api';
+import { reiniciarPresentacion } from '../services/primeraVez';
 
 export const DOMINIOS = ['@alumnos.ulagos.cl', '@ulagos.cl'];
 export const SEDES = ['Osorno', 'Puerto Montt', 'Chiloé', 'Santiago'];
@@ -92,6 +93,9 @@ export function SesionProvider({ children }) {
       cargarPerfil(usuarioFirebase);
     });
   }, [cargarPerfil]);
+
+  // Si se entró sin servidor, vuelve a intentar cargar el perfil (y con él los datos)
+  const reintentarConexion = useCallback(() => (cuenta ? cargarPerfil(cuenta) : null), [cuenta, cargarPerfil]);
 
   const exigirFirebase = () => {
     if (!auth) throw new Error('Falta la configuración de Firebase en mobile/.env.');
@@ -195,6 +199,7 @@ export function SesionProvider({ children }) {
 
   const cerrarSesion = useCallback(async () => {
     perfilPendienteRef.current = null;
+    reiniciarPresentacion(); // al cerrar sesión la app vuelve a empezar por la presentación
     if (auth) await signOut(auth);
   }, []);
 
@@ -207,6 +212,7 @@ export function SesionProvider({ children }) {
         ajustes: { ...AJUSTES_INICIALES, ...perfil?.ajustes },
         guardarAjustes,
         sinConexion,
+        reintentarConexion,
         iniciarSesion,
         registrar,
         reenviarVerificacion,

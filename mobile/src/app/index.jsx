@@ -5,10 +5,10 @@
  * - "¿Olvidaste tu contraseña?": Firebase envía un correo para crear una nueva.
  * - "Crear cuenta" abre /registro. Al entrar, GuardiaSesion (_layout) lleva a la app.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { View, Text, ScrollView, KeyboardAvoidingView, Platform, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, Redirect } from 'expo-router';
 import { LogIn, UserPlus } from 'lucide-react-native';
 import { COLORES } from '../constants/colores';
 import { TIPOGRAFIA } from '../constants/tipografia';
@@ -18,22 +18,17 @@ import { Boton } from '../components/Boton';
 import { CampoTexto } from '../components/CampoTexto';
 import { Aviso } from '../components/Aviso';
 import { useSesion, correoInstitucional } from '../context/SesionContext';
-import { yaVisto } from '../services/primeraVez';
+import { presentacionVista } from '../services/primeraVez';
 
 export default function AccesoScreen() {
   const router = useRouter();
-  const { iniciarSesion, recuperarClave, firebaseConfigurado } = useSesion();
+  const { estado, iniciarSesion, recuperarClave, firebaseConfigurado } = useSesion();
 
   const [correo, setCorreo] = useState('');
   const [clave, setClave] = useState('');
   const [errores, setErrores] = useState({});
   const [aviso, setAviso] = useState(null); // { tipo, mensaje }
   const [cargando, setCargando] = useState(false);
-
-  // La primera vez que se abre la app se muestra la Bienvenida
-  useEffect(() => {
-    yaVisto('bienvenida').then((visto) => !visto && router.replace('/bienvenida'));
-  }, [router]);
 
   const validarCorreo = () => {
     if (!correo.trim()) return 'Escribe tu correo institucional.';
@@ -73,6 +68,9 @@ export default function AccesoScreen() {
       setAviso({ tipo: 'error', mensaje: error.message });
     }
   };
+
+  // Antes de entrar o crear cuenta va la presentación (cuando ya se sabe que no hay sesión)
+  if (estado === 'sinSesion' && !presentacionVista()) return <Redirect href="/bienvenida" />;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>

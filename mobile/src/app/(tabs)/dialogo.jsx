@@ -18,6 +18,7 @@ import { TIPOGRAFIA } from '../../constants/tipografia';
 import { MEDIDAS } from '../../constants/medidas';
 import { Tarjeta } from '../../components/Tarjeta';
 import { Boton } from '../../components/Boton';
+import { Aviso } from '../../components/Aviso';
 import { VentanaConfirmacion } from '../../components/VentanaConfirmacion';
 import { BandaEncabezado, RotuloSeccion } from '../../components/Secciones';
 import { ChatVoz, BotonIcono, BotonLeer } from '../../components/ChatVoz';
@@ -45,7 +46,7 @@ export default function DialogoScreen() {
 
   const voz = useLeerEnVoz();
   const tecladoAbierto = useTecladoAbierto();
-  const { contactos, mensajesPorContacto } = useConversaciones();
+  const { contactos, mensajesPorContacto, cargando, errorCarga, recargar } = useConversaciones();
 
   const nuevaConversacion = () => {
     setConfirmarNueva(false);
@@ -131,7 +132,19 @@ export default function DialogoScreen() {
               style={styles.flexUno}
               contentContainerStyle={styles.listaContactos}
               showsVerticalScrollIndicator={false}
-              ListHeaderComponent={<RotuloSeccion texto="TUS CONTACTOS" />}
+              ListHeaderComponent={
+                <>
+                  <RotuloSeccion texto="TUS CONTACTOS" />
+                  {!!errorCarga && (
+                    <>
+                      <Aviso tipo="error" mensaje={errorCarga} />
+                      <Boton etiqueta="Reintentar" tipo="secundario" Icono={RotateCcw} onPress={recargar} />
+                    </>
+                  )}
+                </>
+              }
+              refreshing={cargando}
+              onRefresh={recargar}
               renderItem={({ item }) => {
                 const conversacion = mensajesPorContacto[item.id] || [];
                 const ultimo = conversacion[conversacion.length - 1];
@@ -145,7 +158,11 @@ export default function DialogoScreen() {
                 );
               }}
               ListEmptyComponent={
-                <Text style={styles.vacio}>Aún no tienes contactos. Agrega a las personas con las que hablas seguido.</Text>
+                errorCarga ? null : (
+                  <Text style={styles.vacio}>
+                    {cargando ? 'Cargando tus contactos…' : 'Aún no tienes contactos. Agrega a las personas con las que hablas seguido.'}
+                  </Text>
+                )
               }
               ListFooterComponent={
                 <Boton

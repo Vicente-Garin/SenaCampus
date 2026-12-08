@@ -2,17 +2,18 @@
  * PANTALLA 7 · TRANSCRIPCIÓN GUARDADA · ruta dinámica "/clase/[id]"
  * - Solo lectura: no se puede volver a grabar aquí (decisión de UX).
  * - Datos: la clase y su transcripción desde el Context.
- * - Interacción: copiar texto (muestra un aviso 2 s con useState + setTimeout).
+ * - Interacción: compartir el texto con el menú del teléfono (que incluye copiar).
  * - Eliminar transcripción: pide confirmación, borra la clase del Context y vuelve al historial.
  */
 import React, { useEffect, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, Share, StyleSheet } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Copy, Hand, Trash2 } from 'lucide-react-native';
+import { Share2, Hand, Trash2, RotateCcw } from 'lucide-react-native';
 import { COLORES } from '../../constants/colores';
 import { TIPOGRAFIA } from '../../constants/tipografia';
 import { MEDIDAS } from '../../constants/medidas';
 import { useClases } from '../../context/ClasesContext';
+import { useSesion } from '../../context/SesionContext';
 import { BarraSuperior } from '../../components/BarraSuperior';
 import { Boton } from '../../components/Boton';
 import { Aviso } from '../../components/Aviso';
@@ -40,7 +41,8 @@ export default function TranscripcionGuardadaScreen() {
   // Ruta dinámica: el id de la clase llega en la URL /clase/[id].
   const { id } = useLocalSearchParams();
   const router = useRouter();
-  const [copiado, setCopiado] = useState(false);
+  const { ajustes } = useSesion();
+  const [intento, setIntento] = useState(0); // al reintentar se vuelve a pedir la transcripción
   const [confirmarEliminar, setConfirmarEliminar] = useState(false);
 
   // Datos de la clase desde el estado compartido (incluye las recién guardadas)
@@ -53,14 +55,21 @@ export default function TranscripcionGuardadaScreen() {
   useEffect(() => {
     if (!clase) return;
     setCargandoTexto(true);
+    setErrorAccion('');
     cargarTranscripcion(clase.id)
       .catch(() => setErrorAccion('No se pudo cargar la transcripción. Revisa tu conexión.'))
       .finally(() => setCargandoTexto(false));
-  }, [clase?.id, cargarTranscripcion]);
+  }, [clase?.id, cargarTranscripcion, intento]);
 
-  const manejarCopiar = () => {
-    setCopiado(true);
-    setTimeout(() => setCopiado(false), 2000);
+  // Abre el menú de compartir del teléfono: copiar, WhatsApp, correo, etc.
+  const compartirTexto = async () => {
+    const texto = (transcripciones[clase.id] || []).map((f) => `${f.hora}  ${f.texto}`).join('\n');
+    if (!texto) return;
+    try {
+      await Share.share({ message: `${clase.fecha}\n\n${texto}` });
+    } catch {
+      setErrorAccion('No se pudo compartir el texto.');
+    }
   };
 
   // Borra la clase y vuelve al historial de la asignatura
@@ -96,17 +105,13 @@ export default function TranscripcionGuardadaScreen() {
         <BandaEncabezado style={styles.banda}>
           <BarraSuperior
             textoVolver="Historial"
-            accion={{ Icono: Copy, etiqueta: 'Copiar texto', onPress: manejarCopiar }}
+            accion={{ Icono: Share2, etiqueta: 'Compartir texto', onPress: compartirTexto }}
           />
           <Text style={styles.titulo}>{clase.fecha}</Text>
           <Text style={styles.meta}>
             {clase.duracion} · {deletreadas.length} palabras deletreadas
           </Text>
         </BandaEncabezado>
-
-        {copiado && (
-          <Aviso tipo="exito" mensaje="Texto copiado" style={styles.avisoCopiado} />
-        )}
 
         {/* 2. Contenido: fotos y transcripción */}
         <ScrollView style={styles.scroll} contentContainerStyle={styles.contenidoScroll}>
@@ -133,7 +138,12 @@ export default function TranscripcionGuardadaScreen() {
           <FotosClase key={`${clase.id}-${clase.fotosSinSubir || 0}`} claseId={clase.id} />
 
           <RotuloSeccion texto="TRANSCRIPCIÓN" />
-          {!!errorAccion && <Aviso tipo="error" mensaje={errorAccion} />}
+          {!!errorAccion && (
+            <>
+              <Aviso tipo="error" mensaje={errorAccion} />
+              <Boton etiqueta="Reintentar" tipo="secundario" Icono={RotateCcw} onPress={() => setIntento((n) => n + 1)} />
+            </>
+          )}
           {fragmentos.length === 0 && !errorAccion && (
             <Aviso tipo="info" mensaje={cargandoTexto ? 'Cargando la transcripción…' : 'Esta clase no tiene texto guardado.'} />
           )}
@@ -141,7 +151,7 @@ export default function TranscripcionGuardadaScreen() {
             {fragmentos.map((frag, idx) => (
               <View key={idx} style={styles.fragmento}>
                 <Text style={styles.hora}>{frag.hora}</Text>
-                <Text style={styles.texto}>{resaltarClaves(frag.texto, frag.claves)}</Text>
+                <Text style={[styles.texto, ajustes.textoGrande && styles.textoGrande]}>{resaltarClaves(frag.texto, frag.claves)}</Text>
               </View>
             ))}
           </View>
@@ -150,7 +160,7 @@ export default function TranscripcionGuardadaScreen() {
         {/* 3. Acciones */}
         <PanelAcciones>
           <Boton
-            etiqueta="Repasar asignatura"
+            etiqueta="Repasar señas"
             tipo="primario"
             Icono={Hand}
             // Reproduce esta clase desde el principio: frase por frase, con sus señas
@@ -158,10 +168,10 @@ export default function TranscripcionGuardadaScreen() {
           />
           <View style={styles.filaSecundaria}>
             <Boton
-              etiqueta="Copiar"
+              etiqueta="Compartir"
               tipo="secundario"
-              Icono={Copy}
-              onPress={manejarCopiar}
+              Icono={Share2}
+              onPress={compartirTexto}
               style={styles.flexUno}
             />
             <Boton
@@ -189,6 +199,7 @@ export default function TranscripcionGuardadaScreen() {
 }
 
 const styles = StyleSheet.create({
+  textoGrande: { fontSize: 22, lineHeight: 30 },
   contenedor: {
     flex: 1,
     paddingHorizontal: MEDIDAS.margenPantalla,

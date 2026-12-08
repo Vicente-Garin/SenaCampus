@@ -5,8 +5,9 @@
  */
 import React, { useState } from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useSesion } from '../context/SesionContext';
-import { ALargeSmall, Captions, Vibrate, Gauge, Globe, LogOut } from 'lucide-react-native';
+import { ALargeSmall, Captions, Vibrate, Gauge, Globe, LogOut, CircleHelp } from 'lucide-react-native';
 import { COLORES } from '../constants/colores';
 import { TIPOGRAFIA } from '../constants/tipografia';
 import { MEDIDAS } from '../constants/medidas';
@@ -24,6 +25,7 @@ const VALORES_VELOCIDAD = [0.75, 1, 1.5];
 export default function AjustesScreen() {
   const { cerrarSesion, ajustes, guardarAjustes } = useSesion();
 
+  const router = useRouter();
   const [error, setError] = useState('');
   const indiceVelocidad = Math.max(0, VALORES_VELOCIDAD.indexOf(ajustes.velocidadSenas));
 
@@ -83,6 +85,14 @@ export default function AjustesScreen() {
             detalle="Español de Chile (es-CL)"
             Icono={Globe}
             mostrarChevron={false}
+          />
+
+          <RotuloSeccion texto="AYUDA" style={styles.rotulo} />
+          <Tarjeta
+            titulo="Cómo usar SeñaCampus"
+            detalle="Guía rápida y solución de problemas"
+            Icono={CircleHelp}
+            onPress={() => router.push('/ayuda')}
           />
 
           {!!error && <Aviso tipo="error" mensaje={error} />}

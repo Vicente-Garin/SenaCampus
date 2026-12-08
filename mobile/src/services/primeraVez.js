@@ -1,6 +1,13 @@
 /**
- * Recuerda en el teléfono qué pantallas de ingreso ya se mostraron (Bienvenida y Permisos).
+ * Recuerda qué pantallas de ingreso ya se mostraron.
+ * - Presentación: se muestra cada vez que se abre la app sin sesión (solo en memoria).
+ * - Permisos: una vez por cuenta (se guarda en el teléfono).
  */
+let presentacionMostrada = false;
+export const presentacionVista = () => presentacionMostrada;
+export const marcarPresentacion = () => { presentacionMostrada = true; };
+export const reiniciarPresentacion = () => { presentacionMostrada = false; };
+
 let Almacen = null;
 try {
   Almacen = require('@react-native-async-storage/async-storage').default;
