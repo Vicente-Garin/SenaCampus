@@ -17,7 +17,7 @@ import { ConversacionesProvider } from '../context/ConversacionesContext';
 import { despertarServidor } from '../services/api';
 import { SesionProvider, useSesion } from '../context/SesionContext';
 import { COLORES } from '../constants/colores';
-import { Logo } from '../components/Logo';
+import { LogoAnimado, Aparecer } from '../components/Animaciones';
 import * as SplashScreen from 'expo-splash-screen';
 import {
   useFonts,
@@ -80,9 +80,13 @@ function GuardiaSesion() {
   return (
     <View style={[StyleSheet.absoluteFill, estilos.cargando]}>
       <View style={estilos.centro}>
-        <Logo tamano={128} />
-        <Text style={estilos.nombre}>SeñaCampus</Text>
-        <Text style={estilos.texto}>Voz a Lengua de Señas Chilena, en tu campus.</Text>
+        <LogoAnimado tamano={128} />
+        <Aparecer retraso={150}>
+          <Text style={estilos.nombre}>SeñaCampus</Text>
+        </Aparecer>
+        <Aparecer retraso={300}>
+          <Text style={estilos.texto}>Voz a Lengua de Señas Chilena, en tu campus.</Text>
+        </Aparecer>
       </View>
       <ActivityIndicator size="large" color={COLORES.coral} />
       <Text style={estilos.texto}>Universidad de Los Lagos</Text>

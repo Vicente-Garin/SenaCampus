@@ -11,6 +11,7 @@ import { COLORES } from '../constants/colores';
 import { TIPOGRAFIA } from '../constants/tipografia';
 import { MEDIDAS } from '../constants/medidas';
 import { Tarjeta } from '../components/Tarjeta';
+import { Aparecer } from '../components/Animaciones';
 import { Boton } from '../components/Boton';
 import { Pantalla, BandaEncabezado, RotuloSeccion, PanelAcciones } from '../components/Secciones';
 import { useClases } from '../context/ClasesContext';
@@ -40,9 +41,9 @@ export default function ResumenScreen() {
       <View style={styles.contenedor}>
         {/* 1. Encabezado: confirmación */}
         <BandaEncabezado style={styles.banda}>
-          <View style={styles.circuloExito}>
+          <Aparecer style={styles.circuloExito}>
             <Check size={44} strokeWidth={2.5} color={COLORES.exito} />
-          </View>
+          </Aparecer>
 
           <Text style={styles.titulo}>
             {clase.errorGuardado ? 'Falta guardar' : clase.pendiente ? 'Guardando…' : '¡Clase guardada!'}

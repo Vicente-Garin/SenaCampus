@@ -59,6 +59,7 @@ function Boton({ etiqueta, tipo = 'primario', Icono, deshabilitado = false, carg
           styles.base,
           { backgroundColor: c.fondo },
           c.borde && { borderWidth: 2, borderColor: c.borde },
+          pressed && { transform: [{ scale: 0.97 }] },
           style,
         ];
       }}

@@ -16,6 +16,7 @@ import { useSesion } from '../../context/SesionContext';
 import { yaVisto, marcarVisto } from '../../services/primeraVez';
 import { Aviso } from '../../components/Aviso';
 import { Tarjeta } from '../../components/Tarjeta';
+import { Aparecer } from '../../components/Animaciones';
 import { Boton } from '../../components/Boton';
 import { BandaEncabezado, RotuloSeccion, PanelAcciones } from '../../components/Secciones';
 import { useClases } from '../../context/ClasesContext';
@@ -90,13 +91,15 @@ export default function AsignaturasScreen() {
           onRefresh={recargar}
           contentContainerStyle={styles.lista}
           showsVerticalScrollIndicator={false}
-          renderItem={({ item }) => (
+          renderItem={({ item, index }) => (
+            <Aparecer retraso={Math.min(index, 5) * 50}>
             <Tarjeta
               titulo={item.nombre}
               detalle={`${item.sala} · ${(clasesPorAsignatura[item.id] || []).length} clases guardadas`}
               Icono={BookOpen}
               onPress={() => router.push(`/asignatura/${item.id}`)}
             />
+            </Aparecer>
           )}
           ListFooterComponent={
             /* <Link>: navegación declarativa (como un enlace). asChild hace que el Pressable sea el enlace.

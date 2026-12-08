@@ -6,27 +6,27 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { ChevronRight, Info } from 'lucide-react-native';
+import { ChevronRight, Info, Mic, BookOpen, MessageCircle } from 'lucide-react-native';
 import { COLORES } from '../constants/colores';
 import { TIPOGRAFIA } from '../constants/tipografia';
 import { MEDIDAS } from '../constants/medidas';
-import { VisorSenas } from '../components/VisorSenas';
+import { LogoAnimado, Aparecer } from '../components/Animaciones';
 import { Boton } from '../components/Boton';
 import { marcarVisto } from '../services/primeraVez';
 
 const PASOS = [
   {
-    sena: 'HOLA',
+    Icono: Mic,
     titulo: 'Escucha la clase, míralo en señas',
     texto: 'SeñaCampus convierte la voz de tu profe en Lengua de Señas Chilena y subtítulos, en tiempo real.',
   },
   {
-    sena: 'CLASE',
+    Icono: BookOpen,
     titulo: 'Repasa cuando quieras',
     texto: 'Cada clase queda guardada en su asignatura, con la transcripción y las fotos de la pizarra.',
   },
   {
-    sena: 'GRACIAS',
+    Icono: MessageCircle,
     titulo: 'Conversa fuera de clase',
     texto: 'Escribe y el teléfono lo dice en voz alta, para hablar con quien no conoce las señas.',
   },
@@ -35,7 +35,7 @@ const PASOS = [
 export default function BienvenidaScreen() {
   const router = useRouter();
   const [paso, setPaso] = useState(0);
-  const { sena, titulo, texto } = PASOS[paso];
+  const { Icono, titulo, texto } = PASOS[paso];
   const esUltimo = paso === PASOS.length - 1;
 
   useEffect(() => {
@@ -47,12 +47,24 @@ export default function BienvenidaScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
       <View style={styles.contenido}>
-        <VisorSenas senaActual={sena} alto={280} />
-        <Text style={styles.titulo}>{titulo}</Text>
-        <Text style={styles.texto}>{texto}</Text>
+        <View style={styles.escena}>
+          <LogoAnimado tamano={140} />
+        </View>
+        {/* key: al cambiar de paso, el ícono y los textos vuelven a entrar */}
+        <View key={paso} style={styles.mensaje}>
+          <Aparecer style={styles.insignia}>
+            <Icono size={28} strokeWidth={2} color={COLORES.azul} />
+          </Aparecer>
+          <Aparecer retraso={80}>
+            <Text style={styles.titulo}>{titulo}</Text>
+          </Aparecer>
+          <Aparecer retraso={160}>
+            <Text style={styles.texto}>{texto}</Text>
+          </Aparecer>
+        </View>
         <View style={styles.puntos} accessibilityLabel={`Paso ${paso + 1} de ${PASOS.length}`}>
           {PASOS.map((p, i) => (
-            <View key={p.sena} style={[styles.punto, i === paso && styles.puntoActivo]} />
+            <View key={p.titulo} style={[styles.punto, i === paso && styles.puntoActivo]} />
           ))}
         </View>
       </View>
@@ -67,7 +79,7 @@ export default function BienvenidaScreen() {
           Icono={ChevronRight}
           onPress={esUltimo ? salir : () => setPaso(paso + 1)}
         />
-        <Boton etiqueta="Saltar introducción" tipo="texto" onPress={salir} />
+        <Boton etiqueta="Omitir" tipo="texto" onPress={salir} />
       </View>
     </SafeAreaView>
   );
@@ -81,6 +93,16 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   contenido: { gap: 16, paddingTop: 16 },
+  escena: { height: 260, alignItems: 'center', justifyContent: 'center' },
+  mensaje: { gap: 12 },
+  insignia: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: COLORES.azulSuave,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   titulo: { ...TIPOGRAFIA.tituloPantalla, color: COLORES.tinta },
   texto: { ...TIPOGRAFIA.cuerpo, color: COLORES.tintaSuave },
   puntos: { flexDirection: 'row', gap: 8 },
