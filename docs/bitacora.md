@@ -277,7 +277,32 @@ Ejemplos (identificadores y datos ficticios):
 
 ## 3. Capturas de MongoDB Atlas
 
-_Pendiente: agregar capturas de las colecciones, de un documento de `clases` y de uno de `fotos`, y de las reglas de validación._
+**Colección asignaturas (18 documentos)**
+
+<img src="img/avance2/atlas-asignaturas.png" alt="Colección asignaturas (18 documentos)" width="800">
+
+**Colección clases (36 documentos)**
+
+<img src="img/avance2/atlas-clases.png" alt="Colección clases (36 documentos)" width="800">
+
+**Colección fotos: foto de cámara y de galería**
+
+<img src="img/avance2/atlas-fotos.png" alt="Colección fotos: foto de cámara y de galería" width="800">
+
+**Colección usuarios (datos de ejemplo)**
+
+<img src="img/avance2/atlas-usuarios.png" alt="Colección usuarios (datos de ejemplo)" width="800">
+
+**Colección glosas (2.098 documentos)**
+
+<img src="img/avance2/atlas-glosas.png" alt="Colección glosas (2.098 documentos)" width="800">
+
+**Reglas de validación de `clases` (`$jsonSchema`)**: la base rechaza un documento que no las cumpla, aunque no pase por la API.
+
+<img src="img/avance2/atlas-validacion-1.png" alt="Validación de clases, parte 1 de 4" width="800">
+<img src="img/avance2/atlas-validacion-2.png" alt="Validación de clases, parte 2 de 4" width="800">
+<img src="img/avance2/atlas-validacion-3.png" alt="Validación de clases, parte 3 de 4" width="800">
+<img src="img/avance2/atlas-validacion-4.png" alt="Validación de clases, parte 4 de 4" width="800">
 
 ## 4. Seguridad
 
@@ -300,11 +325,17 @@ En la transcripción de una clase guardada, el estudiante adjunta fotos de la pi
 
 **Recorrido del dato:** cámara o galería → se reduce a 1280 px en JPEG (`expo-image-manipulator`) → `POST /api/v1/clases/:id/fotos` → colección `fotos` → vuelve y se muestra en la clase.
 
-**Permisos:** la cámara se pide recién al usarla, con el mensaje «SeñaCampus usa la cámara para guardar fotos de la pizarra junto a tu clase.». Si se rechaza, la app lo explica y ofrece abrir Ajustes. La galería usa el selector del sistema.
+**Permisos:** la cámara se pide recién al usarla. Android muestra su propio aviso; en iOS aparece además el mensaje «SeñaCampus usa la cámara para guardar fotos de la pizarra junto a tu clase.». Si se rechaza, la app lo explica y ofrece abrir Ajustes. La galería usa el selector del sistema.
 
 **Estados:** cargando, error con reintentar, vacío y botones desactivados mientras se guarda.
 
-_Pendiente: capturas en el teléfono del permiso, la foto adjunta y el documento resultante en Atlas._
+En **Ajustes → Permisos del teléfono** se ve si la cámara y el micrófono están permitidos y se pueden cambiar.
+
+| El teléfono pide el permiso | Si se rechaza, la app lo explica y ofrece abrir Ajustes |
+| :---: | :---: |
+| <img src="img/avance2/cel-permiso-camara.png" alt="Aviso de permiso de cámara" width="260"> | <img src="img/avance2/cel-permiso-rechazado.png" alt="Mensaje al rechazar el permiso" width="260"> |
+
+El documento que resulta en la base está en la captura de la colección `fotos` de la sección 3.
 
 ## 6. Bitácora de IA
 
@@ -322,11 +353,42 @@ _Pendiente: capturas en el teléfono del permiso, la foto adjunta y el documento
 | *«lo de los clips de seña se me ha complicado porque no encuentro a nadie para realizar que sea profesional…»* | La IA recomendó no generar las señas con imágenes de IA y grabarlas marcadas como provisorias hasta validarlas. El reproductor quedó listo, aún sin videos. |
 | *«si sigue con eso que nose a que te refieres explicame luego continua»* | Explicación de qué es un modelo Mongoose y creación de los modelos de la API. |
 
+| *«mira en el inicio cuando le doy hacia atras en la parte de iniciar sesion me va a esta pestaña error grave»* | Las pantallas de la app quedaban en el historial al cerrar sesión; se protegieron con `Stack.Protected`. |
+| *«mira me salen en las qie estaban antes no en las nuevas creadas»* | El guardado de una clase fallaba sin avisar; ahora muestra el error y permite reintentar. |
+| *«oye mi duda es que como hacemos la restriccion que sea con alumnos.ulgaos.cl?»* | Se agregó la verificación del correo y la revisión del dominio en el servidor. |
+| *«haz commit y push me gusta como se ve ahora necesitamos tambien que cumpla con las euristicas…»* | Revisión con las 10 heurísticas de Nielsen y corrección de las fallas encontradas. |
+
 **Errores de la IA o del código generado que se corrigieron**
 
 * Una configuración de `expo-image-picker` (`microphonePermission: false`) habría bloqueado el micrófono y roto el reconocimiento de voz; se quitó.
 * La ilustración de la letra B venía con fondo transparente y se veía negra; se compuso sobre blanco.
 * Versiones de `expo` y `expo-router` que no coincidían según Expo Doctor; se actualizaron.
+* Al cerrar sesión, el botón «atrás» volvía a las pantallas de la app.
+* Si fallaba el guardado de una clase, la app igual decía «¡Clase guardada!».
+* El botón «Copiar» avisaba «Texto copiado» sin copiar nada; se reemplazó por «Compartir».
+* Los ajustes de accesibilidad se guardaban pero no cambiaban nada en la app.
+
+**Capturas de los prompts principales**
+
+*Botón atrás sin sesión*
+
+<img src="img/avance2/ia-boton-atras.png" alt="Prompt: Botón atrás sin sesión" width="700">
+
+*Fotos en la clase*
+
+<img src="img/avance2/ia-fotos.png" alt="Prompt: Fotos en la clase" width="700">
+
+*Modelos Mongoose*
+
+<img src="img/avance2/ia-mongoose.png" alt="Prompt: Modelos Mongoose" width="700">
+
+*Correo institucional*
+
+<img src="img/avance2/ia-correo-institucional.png" alt="Prompt: Correo institucional" width="700">
+
+*Heurísticas de Nielsen*
+
+<img src="img/avance2/ia-heuristicas.png" alt="Prompt: Heurísticas de Nielsen" width="700">
 
 ---
 

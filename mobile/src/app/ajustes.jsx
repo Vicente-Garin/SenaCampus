@@ -12,6 +12,7 @@ import { COLORES } from '../constants/colores';
 import { TIPOGRAFIA } from '../constants/tipografia';
 import { MEDIDAS } from '../constants/medidas';
 import { BarraSuperior } from '../components/BarraSuperior';
+import { PermisosTelefono } from '../components/PermisosTelefono';
 import { FilaAjuste } from '../components/FilaAjuste';
 import { Tarjeta } from '../components/Tarjeta';
 import { Aviso } from '../components/Aviso';
@@ -71,6 +72,9 @@ export default function AjustesScreen() {
             valor={ajustes.vibracion}
             onCambiar={(v) => guardar({ vibracion: v })}
           />
+
+          <RotuloSeccion texto="PERMISOS DEL TELÉFONO" style={styles.rotulo} />
+          <PermisosTelefono />
 
           <RotuloSeccion texto="SEÑAS Y VOZ" style={styles.rotulo} />
           {/* Al tocar, rota entre las tres velocidades */}
