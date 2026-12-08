@@ -1,6 +1,6 @@
 /**
  * PANTALLA 2 · BIENVENIDA · ruta "/bienvenida"
- * Introducción de 3 pasos que se muestra la primera vez, antes de Acceso.
+ * Portada animada y 3 pasos de introducción; se muestra la primera vez, antes de Acceso.
  */
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
@@ -12,6 +12,7 @@ import { TIPOGRAFIA } from '../constants/tipografia';
 import { MEDIDAS } from '../constants/medidas';
 import { LogoAnimado, Aparecer } from '../components/Animaciones';
 import { Boton } from '../components/Boton';
+import { Portada } from '../components/Portada';
 import { marcarVisto } from '../services/primeraVez';
 
 const PASOS = [
@@ -35,6 +36,7 @@ const PASOS = [
 export default function BienvenidaScreen() {
   const router = useRouter();
   const [paso, setPaso] = useState(0);
+  const [enPortada, setEnPortada] = useState(true);
   const { Icono, titulo, texto } = PASOS[paso];
   const esUltimo = paso === PASOS.length - 1;
 
@@ -43,6 +45,8 @@ export default function BienvenidaScreen() {
   }, []);
 
   const salir = () => router.replace('/');
+
+  if (enPortada) return <Portada alComenzar={() => setEnPortada(false)} alOmitir={salir} />;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>

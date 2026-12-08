@@ -44,7 +44,7 @@ export function Aparecer({ children, retraso = 0, style }) {
 const DURACION_ONDA = 2400;
 
 // Un círculo que crece y se desvanece, en bucle
-function Onda({ tamano, retraso }) {
+function Onda({ tamano, retraso, color }) {
   const avance = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -71,6 +71,7 @@ function Onda({ tamano, retraso }) {
           width: tamano,
           height: tamano,
           borderRadius: tamano * 0.28,
+          backgroundColor: color,
           opacity: avance.interpolate({ inputRange: [0, 0.1, 1], outputRange: [0, 0.35, 0] }),
           transform: [{ scale: avance.interpolate({ inputRange: [0, 1], outputRange: [1, 1.7] }) }],
         },
@@ -79,7 +80,7 @@ function Onda({ tamano, retraso }) {
   );
 }
 
-export function LogoAnimado({ tamano = 128 }) {
+export function LogoAnimado({ tamano = 128, colorOnda = COLORES.coral }) {
   const entrada = useRef(new Animated.Value(0)).current;
   const reducir = useReducirMovimiento();
 
@@ -93,8 +94,8 @@ export function LogoAnimado({ tamano = 128 }) {
     <View style={[styles.centro, { width: tamano * 1.7, height: tamano * 1.7 }]}>
       {!reducir && (
         <>
-          <Onda tamano={tamano} retraso={0} />
-          <Onda tamano={tamano} retraso={DURACION_ONDA / 2} />
+          <Onda tamano={tamano} retraso={0} color={colorOnda} />
+          <Onda tamano={tamano} retraso={DURACION_ONDA / 2} color={colorOnda} />
         </>
       )}
       <Animated.View style={{ opacity: entrada, transform: [{ scale: escala }] }}>
@@ -106,5 +107,5 @@ export function LogoAnimado({ tamano = 128 }) {
 
 const styles = StyleSheet.create({
   centro: { alignItems: 'center', justifyContent: 'center' },
-  onda: { position: 'absolute', backgroundColor: COLORES.coral },
+  onda: { position: 'absolute' },
 });

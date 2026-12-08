@@ -79,7 +79,14 @@ export default function AccesoScreen() {
       <KeyboardAvoidingView style={styles.flexUno} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.contenedor} keyboardShouldPersistTaps="handled">
           <View style={styles.contenido}>
-            <Logo tamano={64} />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Ver la presentación de SeñaCampus"
+              onPress={() => router.push('/bienvenida')}
+              style={styles.logo}
+            >
+              <Logo tamano={64} />
+            </Pressable>
             <Text style={styles.titulo}>Tus clases, en señas.</Text>
             <Text style={styles.cuerpo}>Entra con tu correo de la universidad.</Text>
 
@@ -157,6 +164,7 @@ const styles = StyleSheet.create({
     gap: 24,
   },
   contenido: { gap: 16 },
+  logo: { alignSelf: 'flex-start' },
   titulo: { ...TIPOGRAFIA.tituloPantalla, color: COLORES.tinta },
   cuerpo: { ...TIPOGRAFIA.cuerpo, color: COLORES.tintaSuave },
   enlace: { alignSelf: 'flex-start', minHeight: MEDIDAS.altos.tactilMin, justifyContent: 'center' },
