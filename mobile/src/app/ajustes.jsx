@@ -1,6 +1,6 @@
 /**
  * PANTALLA 11 · AJUSTES · ruta "/ajustes" (se abre desde Asignaturas)
- * - Estado local de cada interruptor y de la velocidad (useState).
+ * - Los interruptores y la velocidad se guardan en el perfil del estudiante (MongoDB).
  * - Cerrar sesión: cierra la sesión de Firebase; GuardiaSesion vuelve al Acceso.
  */
 import React, { useState } from 'react';
@@ -18,16 +18,23 @@ import { Boton } from '../components/Boton';
 import { Pantalla, BandaEncabezado, RotuloSeccion, PanelAcciones } from '../components/Secciones';
 
 const VELOCIDADES = ['0.75x (lenta)', '1x (normal)', '1.5x (rápida)'];
+const VALORES_VELOCIDAD = [0.75, 1, 1.5];
 
 // Pantalla 11 · Ajustes (Figma). Se abre desde el botón de ajustes de Asignaturas.
 export default function AjustesScreen() {
-  const { cerrarSesion } = useSesion();
+  const { cerrarSesion, ajustes, guardarAjustes } = useSesion();
 
-  // Estado local de cada ajuste: al cambiar, React vuelve a dibujar la pantalla
-  const [textoGrande, setTextoGrande] = useState(false);
-  const [subtitulos, setSubtitulos] = useState(true);
-  const [vibrar, setVibrar] = useState(true);
-  const [indiceVelocidad, setIndiceVelocidad] = useState(1);
+  const [error, setError] = useState('');
+  const indiceVelocidad = Math.max(0, VALORES_VELOCIDAD.indexOf(ajustes.velocidadSenas));
+
+  const guardar = async (cambios) => {
+    setError('');
+    try {
+      await guardarAjustes(cambios);
+    } catch {
+      setError('No se pudo guardar el ajuste. Revisa tu conexión.');
+    }
+  };
 
   return (
     <Pantalla>
@@ -45,22 +52,22 @@ export default function AjustesScreen() {
             titulo="Texto grande"
             detalle="Subtítulos más fáciles de leer"
             Icono={ALargeSmall}
-            valor={textoGrande}
-            onCambiar={setTextoGrande}
+            valor={ajustes.textoGrande}
+            onCambiar={(v) => guardar({ textoGrande: v })}
           />
           <FilaAjuste
             titulo="Mostrar subtítulos"
             detalle="Texto bajo las señas"
             Icono={Captions}
-            valor={subtitulos}
-            onCambiar={setSubtitulos}
+            valor={ajustes.subtitulos}
+            onCambiar={(v) => guardar({ subtitulos: v })}
           />
           <FilaAjuste
             titulo="Vibrar al detectar voz"
             detalle="Aviso cuando alguien habla"
             Icono={Vibrate}
-            valor={vibrar}
-            onCambiar={setVibrar}
+            valor={ajustes.vibracion}
+            onCambiar={(v) => guardar({ vibracion: v })}
           />
 
           <RotuloSeccion texto="SEÑAS Y VOZ" style={styles.rotulo} />
@@ -69,7 +76,7 @@ export default function AjustesScreen() {
             titulo="Velocidad de las señas"
             detalle={VELOCIDADES[indiceVelocidad]}
             Icono={Gauge}
-            onPress={() => setIndiceVelocidad((prev) => (prev + 1) % VELOCIDADES.length)}
+            onPress={() => guardar({ velocidadSenas: VALORES_VELOCIDAD[(indiceVelocidad + 1) % VELOCIDADES.length] })}
           />
           <Tarjeta
             titulo="Idioma de la voz"
@@ -78,6 +85,7 @@ export default function AjustesScreen() {
             mostrarChevron={false}
           />
 
+          {!!error && <Aviso tipo="error" mensaje={error} />}
           <Aviso
             tipo="info"
             mensaje="SeñaCampus es un apoyo. No reemplaza a un intérprete de LSCh."

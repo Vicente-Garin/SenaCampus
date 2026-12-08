@@ -4,13 +4,14 @@
  * - Voz a texto real con useVozATexto (es-CL): subtítulo en vivo mientras el docente habla.
  * - Cada frase terminada se envía al backend (traducirTexto) y sus glosas pasan al visor de señas.
  * - En Expo Go no existe el reconocimiento de voz: se muestra una simulación y un aviso.
+ * - Foto de la pizarra durante la clase: se sube junto con la clase al terminar.
  * - Terminar -> confirmación -> espera la última frase -> guardarClase() -> /resumen.
  */
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { View, Text, ScrollView, FlatList, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams, useNavigation, useFocusEffect } from 'expo-router';
-import { Mic, MicOff, RotateCcw, Gauge, Pause, Play, Square, BookOpen } from 'lucide-react-native';
+import { Mic, MicOff, RotateCcw, Gauge, Pause, Play, Square, BookOpen, Camera } from 'lucide-react-native';
 import { COLORES } from '../../constants/colores';
 import { TIPOGRAFIA } from '../../constants/tipografia';
 import { MEDIDAS } from '../../constants/medidas';
@@ -23,12 +24,14 @@ import { VisorSenas } from '../../components/VisorSenas';
 import { letrasDe, MS_POR_LETRA } from '../../data/alfabetoLSCh';
 import { Boton } from '../../components/Boton';
 import { Aviso } from '../../components/Aviso';
+import { camaraDisponible, elegirFoto } from '../../services/fotos';
 import { VentanaConfirmacion } from '../../components/VentanaConfirmacion';
 import { Tarjeta } from '../../components/Tarjeta';
 import { BandaEncabezado, RotuloSeccion, PanelAcciones } from '../../components/Secciones';
 
 const VELOCIDADES = ['0.75x', '1x', '1.5x'];
 const FACTOR_VELOCIDAD = [0.75, 1, 1.5];
+const MAX_FOTOS = 6; // el mismo tope que aplica el servidor
 const MS_POR_SENA = 1400; // a velocidad 1x
 const MAX_SENAS_EN_COLA = 12;
 
@@ -65,6 +68,10 @@ export default function TraducirScreen() {
   const inicioRef = useRef(Date.now());
   const fragmentosRef = useRef([]); // [{ hora, marcaTiempo, texto, claves, glosas }]
   const deletreadasRef = useRef(new Set());
+  const fotosRef = useRef([]); // [{ imagenBase64, origen }] de esta clase
+  const [totalFotos, setTotalFotos] = useState(0);
+  const [tomandoFoto, setTomandoFoto] = useState(false);
+  const [errorFoto, setErrorFoto] = useState('');
 
   const [escuchando, setEscuchando] = useState(true); // intención del usuario (Pausar / Reanudar)
   const [indiceVelocidad, setIndiceVelocidad] = useState(1); // 1x por defecto
@@ -157,6 +164,9 @@ export default function TraducirScreen() {
     inicioRef.current = Date.now();
     fragmentosRef.current = [];
     deletreadasRef.current = new Set();
+    fotosRef.current = [];
+    setTotalFotos(0);
+    setErrorFoto('');
     setUltimaFrase('');
     setColaSenas([]);
     setIndiceSena(0);
@@ -174,6 +184,27 @@ export default function TraducirScreen() {
     }, [navigation])
   );
 
+  // Foto de la pizarra sin salir de la clase (el micrófono espera mientras está la cámara)
+  const fotografiarPizarra = async () => {
+    const estabaEscuchando = escuchando;
+    setEscuchando(false);
+    setTomandoFoto(true);
+    setErrorFoto('');
+    try {
+      const { sinPermiso, imagenBase64 } = await elegirFoto('camara');
+      if (sinPermiso) setErrorFoto('Sin permiso de cámara. Actívalo en los ajustes del teléfono.');
+      if (imagenBase64) {
+        fotosRef.current.push({ imagenBase64, origen: 'camara' });
+        setTotalFotos(fotosRef.current.length);
+      }
+    } catch {
+      setErrorFoto('No se pudo tomar la foto.');
+    } finally {
+      setTomandoFoto(false);
+      setEscuchando(estabaEscuchando);
+    }
+  };
+
   // Guarda la clase en el estado compartido y abre el resumen de ESA clase
   const terminarYGuardar = async () => {
     setModalVisible(false);
@@ -187,7 +218,10 @@ export default function TraducirScreen() {
       fragmentos,
       segundos,
       deletreadas: [...deletreadasRef.current],
+      fotos: fotosRef.current,
     });
+    fotosRef.current = [];
+    setTotalFotos(0);
 
     // Reinicia la sesión para la próxima clase
     inicioRef.current = Date.now();
@@ -327,6 +361,18 @@ export default function TraducirScreen() {
               style={styles.flexUno}
             />
           </View>
+
+          {camaraDisponible && (
+            <Boton
+              etiqueta={totalFotos ? `Foto de la pizarra (${totalFotos})` : 'Foto de la pizarra'}
+              tipo="secundario"
+              Icono={Camera}
+              cargando={tomandoFoto}
+              deshabilitado={tomandoFoto || totalFotos >= MAX_FOTOS}
+              onPress={fotografiarPizarra}
+            />
+          )}
+          {!!errorFoto && <Aviso tipo="advertencia" mensaje={errorFoto} />}
 
           <RotuloSeccion texto="PRÓXIMAS SEÑAS" />
           {/* Fila horizontal desplazable: las señas no se parten en dos líneas */}

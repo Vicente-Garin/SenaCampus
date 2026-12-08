@@ -44,7 +44,7 @@ export default function TranscripcionGuardadaScreen() {
   const [confirmarEliminar, setConfirmarEliminar] = useState(false);
 
   // Datos de la clase desde el estado compartido (incluye las recién guardadas)
-  const { transcripciones, buscarClase, eliminarClase, cargarTranscripcion } = useClases();
+  const { transcripciones, buscarClase, subirClase, reintentarFotos, eliminarClase, cargarTranscripcion } = useClases();
   const clase = buscarClase(id);
   const [cargandoTexto, setCargandoTexto] = useState(false);
   const [errorAccion, setErrorAccion] = useState('');
@@ -108,9 +108,31 @@ export default function TranscripcionGuardadaScreen() {
           <Aviso tipo="exito" mensaje="Texto copiado" style={styles.avisoCopiado} />
         )}
 
-        {/* 2. Contenido: transcripción */}
-        <RotuloSeccion texto="TRANSCRIPCIÓN" />
-        <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
+        {/* 2. Contenido: fotos y transcripción */}
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.contenidoScroll}>
+          {/* Fotos de la pizarra: cámara o galería. Van primero para que se vean sin deslizar */}
+          {!!clase.errorGuardado && (
+            <>
+              <Aviso tipo="error" mensaje={`No se pudo guardar la clase: ${clase.errorGuardado}`} />
+              <Boton etiqueta="Reintentar guardado" tipo="secundario" onPress={() => subirClase(clase.id)} />
+            </>
+          )}
+
+          <RotuloSeccion texto="FOTOS DE LA PIZARRA" />
+          {clase.fotosSinSubir > 0 && (
+            <>
+              <Aviso tipo="error" mensaje={`${clase.fotosSinSubir} foto(s) de la clase no se pudieron subir.`} />
+              <Boton
+                etiqueta="Reintentar fotos"
+                tipo="secundario"
+                onPress={() => reintentarFotos(clase.asignaturaId, clase.id)}
+              />
+            </>
+          )}
+          {/* key: al terminar un reintento se vuelve a pedir la lista */}
+          <FotosClase key={`${clase.id}-${clase.fotosSinSubir || 0}`} claseId={clase.id} />
+
+          <RotuloSeccion texto="TRANSCRIPCIÓN" />
           {!!errorAccion && <Aviso tipo="error" mensaje={errorAccion} />}
           {fragmentos.length === 0 && !errorAccion && (
             <Aviso tipo="info" mensaje={cargandoTexto ? 'Cargando la transcripción…' : 'Esta clase no tiene texto guardado.'} />
@@ -123,10 +145,6 @@ export default function TranscripcionGuardadaScreen() {
               </View>
             ))}
           </View>
-
-          {/* Fotos de la pizarra: cámara o galería del teléfono */}
-          <RotuloSeccion texto="FOTOS DE LA PIZARRA" />
-          <FotosClase claseId={clase.id} />
         </ScrollView>
 
         {/* 3. Acciones */}
@@ -182,6 +200,7 @@ const styles = StyleSheet.create({
   meta: { ...TIPOGRAFIA.cuerpo, color: COLORES.tintaSuave },
   avisoCopiado: {},
   scroll: { flex: 1 },
+  contenidoScroll: { gap: 12 },
   cajaTranscripcion: {
     backgroundColor: COLORES.blanco,
     borderRadius: MEDIDAS.radios.tarjeta,

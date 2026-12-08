@@ -4,7 +4,7 @@
  * - Al iniciar sesión se cargan las asignaturas del estudiante y el historial de cada una.
  * - Las transcripciones se piden recién al abrir una clase (cargarTranscripcion).
  * - guardarClase() responde al tiro (la app no espera al servidor para mostrar el Resumen)
- *   y sube la clase en segundo plano; si no hay conexión, queda marcada como pendiente.
+ *   y sube la clase en segundo plano; si falla, queda pendiente con el motivo y se puede reintentar.
  */
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useSesion } from './SesionContext';
@@ -16,6 +16,7 @@ import {
   guardarClaseEnServidor,
   obtenerClase,
   eliminarClaseEnServidor,
+  subirFoto,
 } from '../services/api';
 
 const MESES = [
@@ -91,6 +92,10 @@ export function ClasesProvider({ children }) {
   const [errorCarga, setErrorCarga] = useState(null);
   // Id temporal (clase recién guardada) → id real del servidor, para no romper el Resumen abierto
   const aliasRef = useRef({});
+  // Datos de las clases que aún no confirma el servidor (para poder reintentar)
+  const porSubirRef = useRef({});
+  // Fotos tomadas durante la clase que aún no se suben (por id de clase)
+  const fotosRef = useRef({});
   // Copia de las transcripciones para consultarlas sin esperar un redibujo
   const transcripcionesRef = useRef({});
   useEffect(() => {
@@ -142,17 +147,74 @@ export function ClasesProvider({ children }) {
       setTranscripciones({});
       setUltimaAsignaturaId(null);
       aliasRef.current = {};
+      porSubirRef.current = {};
+      fotosRef.current = {};
     }
   }, [estadoSesion, sinConexion, recargar]);
 
   const resolverId = (id) => aliasRef.current[id] || id;
 
+  const cambiarClase = (asignaturaId, idClase, cambios) =>
+    setClasesPorAsignatura((prev) => ({
+      ...prev,
+      [asignaturaId]: (prev[asignaturaId] || []).map((c) => (c.id === idClase ? { ...c, ...cambios } : c)),
+    }));
+
+  // Sube las fotos de una clase ya guardada; devuelve las que fallaron
+  const enviarFotos = async (idClase, fotos) => {
+    const fallidas = [];
+    for (const foto of fotos) {
+      try {
+        await subirFoto(idClase, foto);
+      } catch {
+        fallidas.push(foto);
+      }
+    }
+    fotosRef.current[idClase] = fallidas;
+    return fallidas;
+  };
+
+  const reintentarFotos = async (asignaturaId, idClase) => {
+    cambiarClase(asignaturaId, idClase, { fotosSinSubir: 0 });
+    const fallidas = await enviarFotos(idClase, fotosRef.current[idClase] || []);
+    cambiarClase(asignaturaId, idClase, { fotosSinSubir: fallidas.length });
+  };
+
+  // Sube (o vuelve a subir) una clase pendiente
+  const subirClase = (idTemporal) => {
+    const datos = porSubirRef.current[idTemporal];
+    if (!datos) return;
+    cambiarClase(datos.asignaturaId, idTemporal, { errorGuardado: null });
+    guardarClaseEnServidor(datos)
+      .then(async (guardada) => {
+        const idReal = String(guardada._id);
+        // Primero las fotos: así la transcripción ya las encuentra al abrirse
+        const fallidas = await enviarFotos(idReal, fotosRef.current[idTemporal] || []);
+        delete fotosRef.current[idTemporal];
+        aliasRef.current[idTemporal] = idReal;
+        delete porSubirRef.current[idTemporal];
+        cambiarClase(datos.asignaturaId, idTemporal, { id: idReal, pendiente: false, fotosSinSubir: fallidas.length });
+        setTranscripciones((prev) => {
+          const { [idTemporal]: frags, ...resto } = prev;
+          return { ...resto, [idReal]: frags };
+        });
+      })
+      .catch((error) => {
+        // Queda en el teléfono marcada como pendiente, con el motivo a la vista
+        const detalle = Object.values(error.campos || {}).join(' ');
+        cambiarClase(datos.asignaturaId, idTemporal, {
+          errorGuardado: [error.message, detalle].filter(Boolean).join(' '),
+        });
+      });
+  };
+
   /**
    * Guarda una clase nueva y devuelve su id (temporal, se reemplaza al confirmar el servidor).
    * - fragmentos: [{ hora, marcaTiempo, texto, claves, glosas }] con lo que se tradujo
    * - segundos: cuánto duró la sesión
+   * - fotos: [{ imagenBase64, origen }] tomadas durante la clase
    */
-  const guardarClase = ({ asignaturaId, fragmentos, segundos, deletreadas = [] }) => {
+  const guardarClase = ({ asignaturaId, fragmentos, segundos, deletreadas = [], fotos = [] }) => {
     const ahora = new Date();
     const idTemporal = `local-${ahora.getTime()}`;
     const duracionSegundos = Math.min(21600, Math.max(1, Math.round(segundos)));
@@ -175,7 +237,7 @@ export function ClasesProvider({ children }) {
 
     // Sube la clase en segundo plano
     const inicio = new Date(ahora.getTime() - duracionSegundos * 1000);
-    guardarClaseEnServidor({
+    porSubirRef.current[idTemporal] = {
       asignaturaId,
       fecha: inicio.toISOString(),
       duracionSegundos,
@@ -186,24 +248,9 @@ export function ClasesProvider({ children }) {
         glosas: (f.glosas || []).filter((g) => GLOSA_VALIDA.test(g)),
       })),
       deletreadas,
-    })
-      .then((guardada) => {
-        const idReal = String(guardada._id);
-        aliasRef.current[idTemporal] = idReal;
-        setClasesPorAsignatura((prev) => ({
-          ...prev,
-          [asignaturaId]: (prev[asignaturaId] || []).map((c) =>
-            c.id === idTemporal ? { ...c, id: idReal, pendiente: false } : c
-          ),
-        }));
-        setTranscripciones((prev) => {
-          const { [idTemporal]: frags, ...resto } = prev;
-          return { ...resto, [idReal]: frags };
-        });
-      })
-      .catch(() => {
-        // Queda en el teléfono marcada como pendiente (se ve en el historial)
-      });
+    };
+    fotosRef.current[idTemporal] = fotos;
+    subirClase(idTemporal);
 
     return idTemporal;
   };
@@ -282,7 +329,7 @@ export function ClasesProvider({ children }) {
     <ClasesContext.Provider
       value={{
         asignaturas, agregarAsignatura, eliminarAsignatura, clasesPorAsignatura, transcripciones,
-        guardarClase, eliminarClase, buscarClase, cargarTranscripcion,
+        guardarClase, subirClase, reintentarFotos, eliminarClase, buscarClase, cargarTranscripcion,
         ultimaAsignaturaId, setUltimaAsignaturaId,
         cargando, errorCarga, recargar,
       }}

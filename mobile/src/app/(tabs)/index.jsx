@@ -4,7 +4,7 @@
  * - Interacción: tocar una tarjeta -> router.push a /asignatura/[id];
  *   botón "Agregar asignatura" -> <Link> a /nueva-asignatura; ajustes -> /ajustes.
  */
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View, Text, FlatList, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, Link } from 'expo-router';
@@ -13,6 +13,7 @@ import { COLORES } from '../../constants/colores';
 import { TIPOGRAFIA } from '../../constants/tipografia';
 import { MEDIDAS } from '../../constants/medidas';
 import { useSesion } from '../../context/SesionContext';
+import { yaVisto, marcarVisto } from '../../services/primeraVez';
 import { Aviso } from '../../components/Aviso';
 import { Tarjeta } from '../../components/Tarjeta';
 import { Boton } from '../../components/Boton';
@@ -22,6 +23,17 @@ import { useClases } from '../../context/ClasesContext';
 export default function AsignaturasScreen() {
   const router = useRouter();
   const { perfil } = useSesion();
+
+  // Permisos y accesibilidad: una sola vez por cuenta en este teléfono
+  useEffect(() => {
+    if (!perfil?.correo) return;
+    const clave = `permisos:${perfil.correo}`;
+    yaVisto(clave).then((visto) => {
+      if (visto) return;
+      marcarVisto(clave);
+      router.push('/permisos');
+    });
+  }, [perfil?.correo]);
   // El contador de clases sale del estado compartido: sube al guardar una clase
   const { asignaturas, clasesPorAsignatura, ultimaAsignaturaId, cargando, errorCarga, recargar } = useClases();
   const { sinConexion } = useSesion();

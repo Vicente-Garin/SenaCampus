@@ -21,7 +21,7 @@ export default function ResumenScreen() {
   const router = useRouter();
   // El id de la clase llega como parámetro desde Traducir
   const { claseId } = useLocalSearchParams();
-  const { buscarClase } = useClases();
+  const { buscarClase, subirClase } = useClases();
   const clase = buscarClase(claseId);
   if (!clase) {
     return (
@@ -44,15 +44,25 @@ export default function ResumenScreen() {
             <Check size={44} strokeWidth={2.5} color={COLORES.exito} />
           </View>
 
-          <Text style={styles.titulo}>¡Clase guardada!</Text>
+          <Text style={styles.titulo}>
+            {clase.errorGuardado ? 'Falta guardar' : clase.pendiente ? 'Guardando…' : '¡Clase guardada!'}
+          </Text>
           <Text style={styles.nombreClase}>{clase.fecha}</Text>
           <Text style={styles.subtitulo}>
-            Quedó guardada en tu cuenta: puedes repasarla cuando quieras.
+            {clase.pendiente
+              ? 'La clase está en tu teléfono; no cierres la app hasta que se suba.'
+              : 'Quedó guardada en tu cuenta: puedes repasarla cuando quieras.'}
           </Text>
         </BandaEncabezado>
 
         {/* 2. Contenido: datos de la clase */}
         <View style={styles.contenido}>
+          {!!clase.errorGuardado && (
+            <>
+              <Aviso tipo="error" mensaje={`No se pudo guardar: ${clase.errorGuardado}`} />
+              <Boton etiqueta="Reintentar" tipo="secundario" onPress={() => subirClase(clase.id)} />
+            </>
+          )}
           <RotuloSeccion texto="RESUMEN DE LA CLASE" />
           <View style={styles.tarjetas}>
             <Tarjeta

@@ -72,7 +72,7 @@ function Boton({ etiqueta, tipo = 'primario', Icono, deshabilitado = false, carg
             ) : (
               Icono && <Icono size={22} strokeWidth={2} color={c.texto} />
             )}
-            <Text style={[styles.etiqueta, { color: c.texto }]} numberOfLines={1}>
+            <Text style={[styles.etiqueta, { color: c.texto }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
               {cargando ? 'Cargando…' : etiqueta}
             </Text>
           </View>
@@ -86,7 +86,7 @@ const styles = StyleSheet.create({
   base: {
     height: MEDIDAS.altos.boton, // 54: supera el mínimo táctil de 44 pt
     borderRadius: MEDIDAS.radios.boton,
-    paddingHorizontal: 20,
+    paddingHorizontal: 12, // deja espacio para dos botones por fila en teléfonos angostos
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -96,7 +96,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
+    gap: 8,
     maxWidth: '100%',
   },
   etiqueta: {

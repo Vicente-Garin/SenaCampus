@@ -5,7 +5,7 @@
  * - "¿Olvidaste tu contraseña?": Firebase envía un correo para crear una nueva.
  * - "Crear cuenta" abre /registro. Al entrar, GuardiaSesion (_layout) lleva a la app.
  */
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView, KeyboardAvoidingView, Platform, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -18,6 +18,7 @@ import { Boton } from '../components/Boton';
 import { CampoTexto } from '../components/CampoTexto';
 import { Aviso } from '../components/Aviso';
 import { useSesion, correoInstitucional } from '../context/SesionContext';
+import { yaVisto } from '../services/primeraVez';
 
 export default function AccesoScreen() {
   const router = useRouter();
@@ -28,6 +29,11 @@ export default function AccesoScreen() {
   const [errores, setErrores] = useState({});
   const [aviso, setAviso] = useState(null); // { tipo, mensaje }
   const [cargando, setCargando] = useState(false);
+
+  // La primera vez que se abre la app se muestra la Bienvenida
+  useEffect(() => {
+    yaVisto('bienvenida').then((visto) => !visto && router.replace('/bienvenida'));
+  }, [router]);
 
   const validarCorreo = () => {
     if (!correo.trim()) return 'Escribe tu correo institucional.';

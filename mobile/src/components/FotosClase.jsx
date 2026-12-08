@@ -16,27 +16,7 @@ import { Boton } from './Boton';
 import { Aviso } from './Aviso';
 import { VentanaConfirmacion } from './VentanaConfirmacion';
 import { listarFotos, subirFoto, eliminarFotoEnServidor } from '../services/api';
-
-// Módulos nativos: en una build antigua que no los trae, la pantalla no se rompe
-let Selector = null;
-let Editor = null;
-try {
-  Selector = require('expo-image-picker');
-  Editor = require('expo-image-manipulator');
-} catch {
-  Selector = null;
-}
-
-const ANCHO_MAXIMO = 1280; // suficiente para leer la pizarra y liviano para subir
-
-// Reduce la foto y la devuelve como JPG en base64
-const reducir = async ({ uri, width }) => {
-  const contexto = Editor.ImageManipulator.manipulate(uri);
-  if (width > ANCHO_MAXIMO) contexto.resize({ width: ANCHO_MAXIMO });
-  const imagen = await contexto.renderAsync();
-  const resultado = await imagen.saveAsync({ format: Editor.SaveFormat.JPEG, compress: 0.6, base64: true });
-  return resultado.base64;
-};
+import { camaraDisponible, elegirFoto } from '../services/fotos';
 
 export function FotosClase({ claseId }) {
   // Una clase recién terminada tiene id temporal hasta que el servidor la confirma
@@ -71,18 +51,9 @@ export function FotosClase({ claseId }) {
     setError('');
     setSinPermiso(false);
     try {
-      if (origen === 'camara') {
-        const permiso = await Selector.requestCameraPermissionsAsync();
-        if (!permiso.granted) {
-          setSinPermiso(true);
-          return;
-        }
-      }
-      const abrir = origen === 'camara' ? Selector.launchCameraAsync : Selector.launchImageLibraryAsync;
-      const eleccion = await abrir({ mediaTypes: ['images'], quality: 1 });
-      if (eleccion.canceled) return;
-      setGuardando(origen);
-      const imagenBase64 = await reducir(eleccion.assets[0]);
+      const { sinPermiso: negado, imagenBase64 } = await elegirFoto(origen, () => setGuardando(origen));
+      if (negado) setSinPermiso(true);
+      if (!imagenBase64) return;
       const nueva = await subirFoto(claseId, { imagenBase64, origen });
       setFotos((prev) => [...prev, nueva]);
     } catch (e) {
@@ -146,7 +117,7 @@ export function FotosClase({ claseId }) {
       )}
       {!!error && <Aviso tipo="error" mensaje={error} />}
 
-      {Selector ? (
+      {camaraDisponible ? (
         <View style={styles.fila}>
           <Boton
             etiqueta="Cámara"

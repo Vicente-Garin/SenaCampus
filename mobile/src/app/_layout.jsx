@@ -4,7 +4,8 @@
  * - SafeAreaProvider: permite respetar el notch y la barra de gestos.
  * - ClasesProvider: estado compartido de asignaturas y clases (src/context).
  * - ConversacionesProvider: contactos y conversaciones guardadas de Diálogo.
- * - SesionProvider + GuardiaSesion: Firebase Auth; sin sesión solo se ve Acceso / Crear cuenta.
+ * - SesionProvider + Navegacion: sin sesión las pantallas de la app NO existen (Stack.Protected),
+ *   así el botón "atrás" no puede volver a ellas.
  * - Stack: navegación en pila; las pantallas nuevas se apilan encima.
  */
 import React, { useEffect } from 'react';
@@ -16,6 +17,7 @@ import { ConversacionesProvider } from '../context/ConversacionesContext';
 import { despertarServidor } from '../services/api';
 import { SesionProvider, useSesion } from '../context/SesionContext';
 import { COLORES } from '../constants/colores';
+import { Logo } from '../components/Logo';
 import * as SplashScreen from 'expo-splash-screen';
 import {
   useFonts,
@@ -27,8 +29,36 @@ import {
 // Mantiene la splash visible hasta que la fuente Nunito termine de cargar
 SplashScreen.preventAutoHideAsync();
 
-// Lleva a cada pantalla según la sesión: Acceso, Verificar correo, Crear cuenta o la app
-const RUTAS_PUBLICAS = [undefined, 'registro', 'verificar'];
+// Pantallas que exigen una sesión con perfil
+const PANTALLAS_PRIVADAS = [
+  '(tabs)', 'permisos', 'ajustes', 'resumen', 'nueva-asignatura', 'nuevo-contacto',
+  'asignatura/[id]', 'clase/[id]', 'repaso/[id]', 'contacto/[id]',
+];
+
+// Stack = pila: cada pantalla nueva se apila encima y «Volver» la saca.
+// Stack.Protected: cuando guard es false, esas pantallas salen de la pila y del historial.
+function Navegacion() {
+  const { estado } = useSesion();
+  const conSesion = estado === 'listo';
+
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Protected guard={!conSesion}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="bienvenida" />
+        <Stack.Screen name="registro" />
+        <Stack.Screen name="verificar" />
+      </Stack.Protected>
+      <Stack.Protected guard={conSesion}>
+        {PANTALLAS_PRIVADAS.map((nombre) => (
+          <Stack.Screen key={nombre} name={nombre} />
+        ))}
+      </Stack.Protected>
+    </Stack>
+  );
+}
+
+// Lleva a Verificar correo o Completar perfil cuando a la cuenta le falta un paso
 function GuardiaSesion() {
   const { estado } = useSesion();
   const segmentos = useSegments();
@@ -40,27 +70,31 @@ function GuardiaSesion() {
   }, []);
 
   useEffect(() => {
-    if (estado === 'cargando') return;
-    const enPublica = RUTAS_PUBLICAS.includes(segmentos[0]);
-    if (estado === 'sinSesion' && !enPublica) router.replace('/');
-    else if (estado === 'sinVerificar' && segmentos[0] !== 'verificar') router.replace('/verificar');
+    if (estado === 'sinVerificar' && segmentos[0] !== 'verificar') router.replace('/verificar');
     else if (estado === 'sinPerfil' && segmentos[0] !== 'registro') router.replace('/registro');
-    else if (estado === 'listo' && enPublica) router.replace('/(tabs)');
+    else if (estado === 'sinSesion' && segmentos[0] === 'verificar') router.replace('/');
   }, [estado, segmentos, router]);
 
   if (estado !== 'cargando') return null;
-  // Mientras revisa la sesión guardada: pantalla crema con un indicador (sobre la navegación)
+  // Splash (pantalla 1 del Figma) mientras se revisa la sesión guardada
   return (
     <View style={[StyleSheet.absoluteFill, estilos.cargando]}>
+      <View style={estilos.centro}>
+        <Logo tamano={128} />
+        <Text style={estilos.nombre}>SeñaCampus</Text>
+        <Text style={estilos.texto}>Voz a Lengua de Señas Chilena, en tu campus.</Text>
+      </View>
       <ActivityIndicator size="large" color={COLORES.coral} />
-      <Text style={estilos.texto}>Abriendo tu sesión…</Text>
+      <Text style={estilos.texto}>Universidad de Los Lagos</Text>
     </View>
   );
 }
 
 const estilos = StyleSheet.create({
-  cargando: { backgroundColor: COLORES.crema, justifyContent: 'center', alignItems: 'center', gap: 12 },
-  texto: { fontFamily: 'Nunito_700Bold', fontSize: 16, color: COLORES.tintaSuave },
+  cargando: { backgroundColor: COLORES.crema, alignItems: 'center', gap: 12, padding: 24 },
+  centro: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12 },
+  nombre: { fontFamily: 'Nunito_800ExtraBold', fontSize: 32, color: COLORES.tinta },
+  texto: { fontFamily: 'Nunito_700Bold', fontSize: 16, color: COLORES.tintaSuave, textAlign: 'center' },
 });
 
 export default function RootLayout() {
@@ -83,8 +117,7 @@ export default function RootLayout() {
       <SesionProvider>
         <ClasesProvider>
           <ConversacionesProvider>
-            {/* Stack = pila: cada pantalla nueva se apila encima y «Volver» la saca. */}
-            <Stack screenOptions={{ headerShown: false }} />
+            <Navegacion />
             <GuardiaSesion />
           </ConversacionesProvider>
         </ClasesProvider>

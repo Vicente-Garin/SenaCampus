@@ -21,13 +21,15 @@ import {
   signOut,
 } from 'firebase/auth';
 import { auth, firebaseConfigurado, mensajeFirebase } from '../services/firebase';
-import { obtenerPerfil, crearPerfil } from '../services/api';
+import { obtenerPerfil, crearPerfil, actualizarAjustes } from '../services/api';
 
 export const DOMINIOS = ['@alumnos.ulagos.cl', '@ulagos.cl'];
 export const SEDES = ['Osorno', 'Puerto Montt', 'Chiloé', 'Santiago'];
 
 export const correoInstitucional = (correo) =>
   DOMINIOS.some((d) => correo.trim().toLowerCase().endsWith(d));
+
+const AJUSTES_INICIALES = { textoGrande: false, subtitulos: true, vibracion: true, velocidadSenas: 1 };
 
 const SesionContext = createContext(null);
 
@@ -176,6 +178,21 @@ export function SesionProvider({ children }) {
     }
   }, []);
 
+  // Muestra el cambio al instante y lo guarda en el perfil; si falla, vuelve al valor anterior
+  const guardarAjustes = useCallback(async (cambios) => {
+    let anteriores;
+    setPerfil((p) => {
+      anteriores = p?.ajustes;
+      return p && { ...p, ajustes: { ...AJUSTES_INICIALES, ...p.ajustes, ...cambios } };
+    });
+    try {
+      await actualizarAjustes(cambios);
+    } catch (error) {
+      setPerfil((p) => p && { ...p, ajustes: anteriores });
+      throw error;
+    }
+  }, []);
+
   const cerrarSesion = useCallback(async () => {
     perfilPendienteRef.current = null;
     if (auth) await signOut(auth);
@@ -187,6 +204,8 @@ export function SesionProvider({ children }) {
         estado,
         cuenta,
         perfil,
+        ajustes: { ...AJUSTES_INICIALES, ...perfil?.ajustes },
+        guardarAjustes,
         sinConexion,
         iniciarSesion,
         registrar,
